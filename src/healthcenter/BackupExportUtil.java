@@ -232,12 +232,18 @@ public class BackupExportUtil {
         SecurityUtil.logAudit(username, role, "COPY_SMS", oscaId,
                 "Copied SMS reminder for " + fullName + " (" + contact + ")");
 
-        JOptionPane.showMessageDialog(parent,
-                "SMS Reminder copied to clipboard!\n\n"
-                + "Send to Contact No.: " + contact + "\n\n"
-                + "Message Preview:\n" + msg,
-                "SMS Ready to Paste", JOptionPane.INFORMATION_MESSAGE);
+        String preview = "Send to Contact No.: " + contact + "\n\nMessage Preview:\n" + msg;
+        JTextArea area = new JTextArea(preview, 9, 44);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setEditable(false);
+        area.setCaretPosition(0);
+        area.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
+
+        JOptionPane.showMessageDialog(parent, new JScrollPane(area),
+                "SMS Ready to Paste (copied to clipboard)", JOptionPane.INFORMATION_MESSAGE);
     }
+        
     
     public static void copyDoctorVisitAnnouncement(Component parent, String doctorName,
             LocalDate visitDate, LocalTime startTime, LocalTime endTime,

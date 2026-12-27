@@ -303,7 +303,7 @@ public class MainDashboard extends javax.swing.JFrame {
                 .addComponent(btnReports, javax.swing.GroupLayout.PREFERRED_SIZE, 55, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(btnExit, javax.swing.GroupLayout.PREFERRED_SIZE, 55, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(41, 41, 41))
+                .addGap(90, 90, 90))
         );
 
         mainCardPanel.setBackground(new java.awt.Color(244, 246, 249));
@@ -763,7 +763,7 @@ public class MainDashboard extends javax.swing.JFrame {
                 .addContainerGap())
             .addGroup(cardNoticesLayout.createSequentialGroup()
                 .addGap(15, 15, 15)
-                .addComponent(lblNextDoctorVisit, javax.swing.GroupLayout.PREFERRED_SIZE, 305, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(lblNextDoctorVisit, javax.swing.GroupLayout.PREFERRED_SIZE, 492, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         cardNoticesLayout.setVerticalGroup(
