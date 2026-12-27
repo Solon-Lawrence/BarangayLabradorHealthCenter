@@ -58,11 +58,12 @@ public class BackupExportUtil {
         }
 
         boolean all = "All Puroks".equals(scope);
+        String ageExpr = "TIMESTAMPDIFF(YEAR, STR_TO_DATE(birth_date,'%Y-%m-%d'), CURDATE()) AS age";
         String sql = all
-                ? "SELECT id, osca_id, full_name, birth_date, age, address_zone, contact_number, "
+                ? "SELECT id, osca_id, full_name, birth_date, " + ageExpr + ", address_zone, contact_number, "
                   + "maintenance_meds, next_prescription_date FROM senior_citizens "
                   + "WHERE is_archived = 0 ORDER BY address_zone ASC, full_name ASC"
-                : "SELECT id, osca_id, full_name, birth_date, age, address_zone, contact_number, "
+                : "SELECT id, osca_id, full_name, birth_date, " + ageExpr + ", address_zone, contact_number, "
                   + "maintenance_meds, next_prescription_date FROM senior_citizens "
                   + "WHERE is_archived = 0 AND address_zone = ? ORDER BY full_name ASC";
 
