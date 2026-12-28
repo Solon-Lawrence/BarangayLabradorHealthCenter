@@ -78,6 +78,31 @@ public class DatabaseConnection {
                 + "notes VARCHAR(255), "
                 + "created_by VARCHAR(50) NOT NULL"
                 + ");";
+        
+        String createMedicinesSQL = "CREATE TABLE IF NOT EXISTS medicines ("
+                + "id INT PRIMARY KEY AUTO_INCREMENT, "
+                + "name VARCHAR(120) NOT NULL, "
+                + "strength VARCHAR(40) NOT NULL DEFAULT '', "
+                + "form VARCHAR(40) NOT NULL DEFAULT 'Tablet', "
+                + "default_unit VARCHAR(30) NOT NULL DEFAULT 'tablets', "
+                + "is_active TINYINT(1) NOT NULL DEFAULT 1, "
+                + "UNIQUE KEY uq_medicine_name_strength (name, strength)"
+                + ");";
+
+        String createSeniorMedsSQL = "CREATE TABLE IF NOT EXISTS senior_medications ("
+                + "id INT PRIMARY KEY AUTO_INCREMENT, "
+                + "senior_id INT NOT NULL, "
+                + "medicine_id INT NOT NULL, "
+                + "instructions VARCHAR(100) NOT NULL DEFAULT '', "
+                + "qty_per_refill INT NULL, "
+                + "unit VARCHAR(30) NOT NULL DEFAULT 'tablets', "
+                + "supply_days INT NULL, "
+                + "added_by VARCHAR(50) NOT NULL DEFAULT '', "
+                + "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, "
+                + "UNIQUE KEY uq_senior_med (senior_id, medicine_id), "
+                + "CONSTRAINT fk_sm_senior FOREIGN KEY (senior_id) REFERENCES senior_citizens(id) ON DELETE CASCADE, "
+                + "CONSTRAINT fk_sm_medicine FOREIGN KEY (medicine_id) REFERENCES medicines(id)"
+                + ");";
 
         try (Connection serverConn = DriverManager.getConnection(SERVER_URL, DB_USER, DB_PASS);
              Statement serverStmt = serverConn.createStatement()) {
@@ -98,6 +123,9 @@ public class DatabaseConnection {
             stmt.executeUpdate(createHistorySQL);
             stmt.executeUpdate(createAuditSQL);
             stmt.executeUpdate(createDoctorScheduleSQL);
+            stmt.executeUpdate(createMedicinesSQL);
+            stmt.executeUpdate(createSeniorMedsSQL);
+            ensureColumn(stmt, "ALTER TABLE senior_medications ADD COLUMN supply_days INT NULL");
 
             // 2. Safely upgrade existing tables (for databases created earlier)
             ensureColumn(stmt, "ALTER TABLE senior_citizens ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0");
@@ -120,6 +148,11 @@ public class DatabaseConnection {
             ensureIndex(stmt, "CREATE INDEX idx_history_osca ON pickup_history(osca_id)");
             ensureIndex(stmt, "CREATE INDEX idx_audit_time ON audit_logs(log_time)");
             ensureIndex(stmt, "CREATE INDEX idx_doctor_schedule_date ON doctor_schedule(visit_date)");
+            ensureIndex(stmt, "CREATE INDEX idx_senior_meds_senior ON senior_medications(senior_id)");
+            ensureIndex(stmt, "CREATE INDEX idx_senior_meds_med ON senior_medications(medicine_id)");
+            
+            // One-time catalog seed + legacy maintenance_meds migration (safe: runs only if empty)
+            MedicineDAO.seedDefaultCatalogAndMigrateLegacy(conn);
 
             System.out.println("SUCCESS: Database, tables, hashed role accounts, and indexes are ready!");
 

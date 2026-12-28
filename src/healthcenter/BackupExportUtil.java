@@ -128,7 +128,10 @@ public class BackupExportUtil {
             file = new File(file.getAbsolutePath() + ".sql");
         }
 
-        String[] tables = {"senior_citizens", "pickup_history", "staff_users", "audit_logs", "doctor_schedule"};
+        String[] tables = {
+            "senior_citizens", "medicines", "senior_medications",
+            "pickup_history", "staff_users", "audit_logs", "doctor_schedule"
+        };
         int totalRows = 0;
 
         try (Connection conn = DatabaseConnection.connect();
@@ -140,6 +143,7 @@ public class BackupExportUtil {
             writer.write("-- Generated: " + LocalDateTime.now() + " by " + username + " (" + role + ")\n");
             writer.write("CREATE DATABASE IF NOT EXISTS barangay_healthcenter;\n");
             writer.write("USE barangay_healthcenter;\n\n");
+            writer.write("SET FOREIGN_KEY_CHECKS=0;\n\n");
 
             for (String table : tables) {
                 writer.write("-- --------------------------------------------------\n");
@@ -183,7 +187,8 @@ public class BackupExportUtil {
                 }
                 writer.write("\n");
             }
-
+            writer.write("SET FOREIGN_KEY_CHECKS=1;\n");
+                
             SecurityUtil.logAudit(username, role, "BACKUP_DB", "",
                     "Backed up " + totalRows + " total rows to " + file.getName());
             JOptionPane.showMessageDialog(parent,

@@ -65,6 +65,8 @@ public class MainDashboard extends javax.swing.JFrame {
     private Timer searchDebounceTimer;
     private final List<Object[]> allNoticeRows = new ArrayList<>();
     private final Map<String, String> noticeContactMap = new HashMap<>();
+    private final Map<String, Integer> noticeSeniorIdMap = new HashMap<>();
+    private boolean printingMasterList = false;
     private int overdueNoticeCount = 0;
     private int dueTodayNoticeCount = 0;
     private int upcomingNoticeCount = 0;
@@ -1134,13 +1136,14 @@ if (!isAdmin()) {
     }//GEN-LAST:event_btnNoticesActionPerformed
 
     private void loadNoticesData() {
-allNoticeRows.clear();
+        allNoticeRows.clear();
         noticeContactMap.clear();
+        noticeSeniorIdMap.clear();
         overdueNoticeCount = 0;
         dueTodayNoticeCount = 0;
         upcomingNoticeCount = 0;
-
-        String sql = "SELECT osca_id, full_name, address_zone, contact_number, maintenance_meds, next_prescription_date "
+        
+        String sql = "SELECT id, osca_id, full_name, address_zone, contact_number, maintenance_meds, next_prescription_date "
                    + "FROM senior_citizens "
                    + "WHERE is_archived = 0 AND next_prescription_date IS NOT NULL AND TRIM(next_prescription_date) != '' "
                    + "ORDER BY next_prescription_date ASC";
@@ -1175,6 +1178,7 @@ allNoticeRows.clear();
                         String oscaId = rs.getString("osca_id");
                         String contact = rs.getString("contact_number");
                         noticeContactMap.put(oscaId, (contact == null || contact.trim().isEmpty()) ? "None on file" : contact.trim());
+                        noticeSeniorIdMap.put(oscaId, rs.getInt("id"));
 
                         allNoticeRows.add(new Object[]{
                             oscaId,
@@ -1367,6 +1371,16 @@ allNoticeRows.clear();
                 }
             }
 
+            sb.append("\nTOP ASSIGNED MAINTENANCE MEDICINES (CATALOG):\n");
+            List<Object[]> topMeds = MedicineDAO.getTopAssignedMedicines(10);
+            if (topMeds.isEmpty()) {
+                sb.append("  • No catalog medicines assigned yet.\n");
+            } else {
+                for (Object[] row : topMeds) {
+                    sb.append(String.format("  • %-30s : %4d Senior(s)\n", row[0], row[1]));
+                }
+            }
+
         } catch (SQLException e) {
             sb.append("Error generating report: ").append(e.getMessage());
         }
@@ -1446,7 +1460,7 @@ String text = getSelectedBirthDate();
                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.connect();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setString(1, oscaId);
             pstmt.setString(2, fullName);
@@ -1457,16 +1471,27 @@ String text = getSelectedBirthDate();
             pstmt.setString(7, meds);
             pstmt.setString(8, nextDate);
             pstmt.executeUpdate();
-            
-            SecurityUtil.logAudit(currentUsername, currentRole, "CREATE_SENIOR", oscaId,
-            "Added senior: " + fullName + " (" + zone + ")");
 
-            JOptionPane.showMessageDialog(this,
-                    "Senior citizen record saved successfully!",
-                    "Record Saved", JOptionPane.INFORMATION_MESSAGE);
+            int newSeniorId = -1;
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    newSeniorId = keys.getInt(1);
+                }
+            }
+
+            SecurityUtil.logAudit(currentUsername, currentRole, "CREATE_SENIOR", oscaId,
+                    "Added senior: " + fullName + " (" + zone + ")");
+
             clearFields();
             currentPage = 1;
             loadSeniorsData(txtSearch.getText().trim());
+
+            int addNow = JOptionPane.showConfirmDialog(this,
+                    "Senior citizen record saved successfully!\n\nAdd maintenance medicines for " + fullName + " now?",
+                    "Record Saved — Add Medicines?", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (addNow == JOptionPane.YES_OPTION && newSeniorId > 0) {
+                openMedicationsForSenior(newSeniorId, oscaId, fullName);
+            }
 
         } catch (SQLException e) {
             if (e.getErrorCode() == 1062
@@ -1504,26 +1529,24 @@ String text = getSelectedBirthDate();
         int age = calculateAge(birthDate);
         String zone = cbZone.getSelectedItem().toString();  
         String contact = txtContact.getText().trim();
-        String meds = txtMeds.getText().trim();
         String nextDate = txtNextDate.getText().trim();
 
-        String sql = "UPDATE senior_citizens SET osca_id = ?, full_name = ?, birth_date = ?, "
-                   + "age = ?, address_zone = ?, contact_number = ?, maintenance_meds = ?, "
-                   + "next_prescription_date = ? WHERE id = ?";
+                String sql = "UPDATE senior_citizens SET osca_id = ?, full_name = ?, birth_date = ?, "
+                           + "age = ?, address_zone = ?, contact_number = ?, "
+                           + "next_prescription_date = ? WHERE id = ?";
 
-        try (Connection conn = DatabaseConnection.connect();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                try (Connection conn = DatabaseConnection.connect();
+                     PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, oscaId);
-            pstmt.setString(2, fullName);
-            pstmt.setString(3, birthDate);
-            pstmt.setInt(4, age);
-            pstmt.setString(5, zone);
-            pstmt.setString(6, contact);
-            pstmt.setString(7, meds);
-            pstmt.setString(8, nextDate);
-            pstmt.setInt(9, selectedSeniorId);
-            pstmt.executeUpdate();
+                    pstmt.setString(1, oscaId);
+                    pstmt.setString(2, fullName);
+                    pstmt.setString(3, birthDate);
+                    pstmt.setInt(4, age);
+                    pstmt.setString(5, zone);
+                    pstmt.setString(6, contact);
+                    pstmt.setString(7, nextDate);
+                    pstmt.setInt(8, selectedSeniorId);
+                    pstmt.executeUpdate();
             
             SecurityUtil.logAudit(currentUsername, currentRole, "UPDATE_SENIOR", oscaId,
                 "Updated senior: " + fullName + " (" + zone + ")");
@@ -1723,8 +1746,15 @@ int viewRow = tblSeniors.getSelectedRow();
         txtNextDate.setText(getCellText(model, row, 8));
         updateAgePreview();
         setRecordButtonState(true);
+        
+        int clickedCol = tblSeniors.columnAtPoint(evt.getPoint());
+        if (clickedCol == 7) {
+        openMedicationsForSenior(selectedSeniorId, getCellText(model, row, 1), getCellText(model, row, 2));
+        }
     }//GEN-LAST:event_tblSeniorsMouseClicked
 
+
+        
     private void btnPrintSlipActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintSlipActionPerformed
         if (tblNotices.getSelectedRow() < 0) {
             JOptionPane.showMessageDialog(this,
@@ -1787,6 +1817,11 @@ int viewRow = tblNotices.getSelectedRow();
                 "======================================"
         );
         txtSlipPreview.setCaretPosition(0);
+        int clickedCol = tblNotices.columnAtPoint(evt.getPoint());
+        if (clickedCol == 3) {
+            int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
+            openMedicationsForSenior(sid, oscaId, fullName);
+        }
     }//GEN-LAST:event_tblNoticesMouseClicked
 
     private void btnPrintSummaryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintSummaryActionPerformed
@@ -1883,7 +1918,12 @@ int viewRow = tblNotices.getSelectedRow();
                     MessageFormat header = new MessageFormat(
                             "Barangay Labrador Health Center — Senior Citizens Master List (" + selectedScope + ")");
                     MessageFormat footer = new MessageFormat("Generated " + LocalDate.now() + "  |  Page {0}");
-                    tblSeniors.print(JTable.PrintMode.FIT_WIDTH, header, footer);
+                    printingMasterList = true;
+                    try {
+                        tblSeniors.print(JTable.PrintMode.FIT_WIDTH, header, footer);
+                    } finally {
+                        printingMasterList = false;
+                    }
                 } catch (PrinterException e) {
                     JOptionPane.showMessageDialog(MainDashboard.this,
                             "Print Error: " + e.getMessage(),
@@ -1923,12 +1963,12 @@ int viewRow = tblNotices.getSelectedRow();
 
     private void btnRx15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRx15ActionPerformed
         // TODO add your handling code here:
-        setNextRxDaysFromToday(15);
+        setNextRxDaysFromToday(MedicineDAO.calculateEarlyPickupDays(15)); // 8 days      
     }//GEN-LAST:event_btnRx15ActionPerformed
 
     private void btnRx30ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRx30ActionPerformed
         // TODO add your handling code here:
-        setNextRxDaysFromToday(30);
+        setNextRxDaysFromToday(MedicineDAO.calculateEarlyPickupDays(30)); // 23 days (1 week early)
     }//GEN-LAST:event_btnRx30ActionPerformed
 
     private void btnRxClearActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRxClearActionPerformed
@@ -1979,11 +2019,20 @@ int viewRow = tblNotices.getSelectedRow();
               ? "\n(Note: Late pickup — next refill date is calculated from TODAY so their supply stays aligned.)"
               : "";
 
-      Object[] options = {"+15 Days", "+30 Days", "+60 Days", "Custom Date...", "Cancel"};
+      
+      int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
+      Integer shortestSupply = (sid > 0) ? MedicineDAO.getShortestSupplyDays(sid) : null;
+      String supplyHint = (shortestSupply != null)
+              ? "\nAssigned supply: " + shortestSupply + " days -> Suggested 1-week early pickup: +"
+                + MedicineDAO.calculateEarlyPickupDays(shortestSupply) + " days ("
+                + MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), shortestSupply) + ")"
+              : "\n1-Week Early Refill Rule: seniors return 7 days BEFORE their supply runs out.";
+
+      Object[] options = {"15d Supply (+8d)", "30d Supply (+23d)", "60d Supply (+53d)", "Custom Date...", "Cancel"};
       int choice = JOptionPane.showOptionDialog(this,
-              "Mark prescription as PICKED UP for:\n" + fullName + " (" + oscaId + ")" + lateNote
-              + "\n\nSelect next prescription return date (counted from " + LocalDate.now() + "):",
-              "Confirm Prescription Pickup",
+              "Mark prescription as PICKED UP for:\n" + fullName + " (" + oscaId + ")" + lateNote + supplyHint
+              + "\n\nSelect supply given (return date is automatically set 1 week early from " + LocalDate.now() + "):",
+              "Confirm Prescription Pickup (1-Week Early Refill)",
               JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
 
       if (choice == 4 || choice == JOptionPane.CLOSED_OPTION) {
@@ -1992,13 +2041,14 @@ int viewRow = tblNotices.getSelectedRow();
 
       LocalDate newRxDate;
       if (choice == 0) {
-          newRxDate = LocalDate.now().plusDays(15);
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 15);
       } else if (choice == 1) {
-          newRxDate = LocalDate.now().plusDays(30);
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 30);
       } else if (choice == 2) {
-          newRxDate = LocalDate.now().plusDays(60);
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 60);
       } else {
-          newRxDate = CalendarPickerDialog.showDialog(this, LocalDate.now().plusDays(30), false);
+          int defaultDays = (shortestSupply != null) ? MedicineDAO.calculateEarlyPickupDays(shortestSupply) : 23;
+          newRxDate = CalendarPickerDialog.showDialog(this, LocalDate.now().plusDays(defaultDays), false);
           if (newRxDate == null) return;
       }
 
@@ -2245,7 +2295,35 @@ int viewRow = tblNotices.getSelectedRow();
             "Purok 7"
         };
         cbZone.setModel(new DefaultComboBoxModel<>(puroks));
+        
+                // 3b. Maintenance Medicines field becomes read-only summary — clicking opens MedicationsFrame
+        txtMeds.setEditable(false);
+        txtMeds.setBackground(new Color(245, 248, 252));
+        txtMeds.setForeground(new Color(26, 82, 148));
+        txtMeds.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        txtMeds.setToolTipText("Click to open Maintenance Medicines manager for the selected senior");
+        txtMeds.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (selectedSeniorId > 0) {
+                    openMedicationsForSenior(selectedSeniorId, txtOscaId.getText().trim(), txtFullName.getText().trim());
+                } else {
+                    JOptionPane.showMessageDialog(MainDashboard.this,
+                            "Save the new senior record first, then you will be prompted to add medicines.\n"
+                            + "Or click an existing senior in the table to manage their medicines.",
+                            "Manage Medicines", JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+        });
 
+        // 3c. Update Quick Rx Preset buttons to reflect the 1-week (7-day) early refill rule
+        btnRx7.setText("+7d");
+        btnRx7.setToolTipText("Return in 7 days");
+        btnRx15.setText("15d->8");
+        btnRx15.setToolTipText("15-day supply minus 1-week buffer = return in 8 days");
+        btnRx30.setText("30d->23");
+        btnRx30.setToolTipText("30-day supply (e.g., Losartan) minus 1-week buffer = return in 23 days");
+        
         // 3. Make Next Prescription Date read-only (must use Calendar Picker or Preset Buttons)
         txtNextDate.setEditable(false);
         txtNextDate.setBackground(Color.WHITE);
@@ -2348,8 +2426,74 @@ int viewRow = tblNotices.getSelectedRow();
         miSms.addActionListener(e -> copySelectedNoticeSms());
         noticesPopup.add(miHist2);
         noticesPopup.add(miSms);
+        
+        JMenuItem miMeds2 = new JMenuItem("Manage / View Maintenance Medicines...");
+        miMeds2.addActionListener(e -> openSelectedSeniorMedications());
+        noticesPopup.add(miMeds2);
         tblNotices.setComponentPopupMenu(noticesPopup);
+        
+        JMenuItem miMeds1 = new JMenuItem("Manage / View Maintenance Medicines...");
+        miMeds1.addActionListener(e -> openSelectedSeniorMedications());
+        seniorsPopup.add(miMeds1);
     }
+    
+    private void openMedicationsForSenior(int seniorId, String oscaId, String fullName) {
+    if (seniorId <= 0) {
+        JOptionPane.showMessageDialog(this,
+                "Save the senior record first or select an existing senior from the table to manage medicines.",
+                "Select a Senior First", JOptionPane.INFORMATION_MESSAGE);
+        return;
+    }
+    Runnable refreshAfterMeds = () -> {
+        loadSeniorsData(txtSearch.getText().trim());
+        loadNoticesData();
+        generateReportSummary();
+        // Refresh the form's read-only txtMeds if this senior is currently selected
+        if (selectedSeniorId == seniorId) {
+            try (Connection conn = DatabaseConnection.connect();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "SELECT maintenance_meds, next_prescription_date FROM senior_citizens WHERE id = ?")) {
+                ps.setInt(1, seniorId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String m = rs.getString("maintenance_meds");
+                        String d = rs.getString("next_prescription_date");
+                        txtMeds.setText(m == null ? "" : m);
+                        txtNextDate.setText(d == null ? "" : d);
+                    }
+                }
+            } catch (SQLException ignored) {}
+        }
+    };
+    MedicationsFrame.openWindow(seniorId, oscaId, fullName, currentUsername, currentRole, refreshAfterMeds);
+}
+
+    private void openSelectedSeniorMedications() {
+        if (cardNotices.isShowing() && tblNotices.getSelectedRow() >= 0) {
+            int row = tblNotices.convertRowIndexToModel(tblNotices.getSelectedRow());
+            DefaultTableModel model = (DefaultTableModel) tblNotices.getModel();
+            String oscaId = getCellText(model, row, 0);
+            String fullName = getCellText(model, row, 1);
+            int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
+            openMedicationsForSenior(sid, oscaId, fullName);
+            return;
+        }
+        if (tblSeniors.getSelectedRow() >= 0) {
+            int row = tblSeniors.convertRowIndexToModel(tblSeniors.getSelectedRow());
+            DefaultTableModel model = (DefaultTableModel) tblSeniors.getModel();
+            int sid = Integer.parseInt(model.getValueAt(row, 0).toString());
+            openMedicationsForSenior(sid, getCellText(model, row, 1), getCellText(model, row, 2));
+            return;
+        }
+        if (selectedSeniorId > 0) {
+            openMedicationsForSenior(selectedSeniorId, txtOscaId.getText().trim(), txtFullName.getText().trim());
+            return;
+        }
+        JOptionPane.showMessageDialog(this,
+                "Please select a senior citizen row first.",
+                "No Senior Selected", JOptionPane.WARNING_MESSAGE);
+    }
+    
 
     private void openSelectedSeniorHistory() {
         if (cardNotices.isShowing() && tblNotices.getSelectedRow() >= 0) {
@@ -2439,13 +2583,36 @@ int viewRow = tblNotices.getSelectedRow();
                         }
                     }
                 }
-                return c;
-            }
-        });
-    }
+                
+                            if (column == 3) {
+                                String fullMeds = (value == null) ? "" : value.toString();
+                                setToolTipText(MedicineDAO.buildTooltipHtml(fullMeds));
+                                setText(MedicineDAO.formatCompactDisplay(fullMeds, isNurseOrAdmin()));
+                                if (!isSelected) {
+                                    c.setForeground(new Color(26, 82, 148));
+                                    setFont(new Font("Segoe UI", Font.BOLD, 12));
+                                }
+                            } else {
+                                setToolTipText(null);
+                            }
 
-    // PASTE styleAndConfigureSeniorsTable() RIGHT HERE (below initImprovedFormControls, above updateBirthDayList)
-private void styleAndConfigureSeniorsTable() {
+                            return c;
+                        }
+                    });
+
+                        tblNotices.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+                                    @Override
+                                    public void mouseMoved(java.awt.event.MouseEvent e) {
+                                        int col = tblNotices.columnAtPoint(e.getPoint());
+                                        tblNotices.setCursor(col == 3
+                                                ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                                                : Cursor.getDefaultCursor());
+                        }
+                    });
+                }
+                
+     
+                private void styleAndConfigureSeniorsTable() {
         // Prevent dragging columns out of order & restrict to single-row selection
         tblSeniors.getTableHeader().setReorderingAllowed(false);
         tblSeniors.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
@@ -2512,11 +2679,37 @@ private void styleAndConfigureSeniorsTable() {
                         }
                     }
                 }
+
+                if (column == 7) {
+                    String fullMeds = (value == null) ? "" : value.toString();
+                    setToolTipText(MedicineDAO.buildTooltipHtml(fullMeds));
+                    if (!printingMasterList) {
+                        setText(MedicineDAO.formatCompactDisplay(fullMeds, isNurseOrAdmin()));
+                        if (!isSelected) {
+                            c.setForeground(new Color(26, 82, 148));
+                            setFont(new Font("Segoe UI", Font.BOLD, 12));
+                        }
+                    }
+                } else {
+                    setToolTipText(null);
+                }
+
                 return c;
             }
         });
+
+        tblSeniors.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(java.awt.event.MouseEvent e) {
+                int col = tblSeniors.columnAtPoint(e.getPoint());
+                tblSeniors.setCursor(col == 7
+                        ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                        : Cursor.getDefaultCursor());
+            }
+        });
     }
-    
+        
+
     private void updateBirthDayList() {
         updatingBirthDays = true;
         int prevDayIndex = cbBirthDay.getSelectedIndex();
