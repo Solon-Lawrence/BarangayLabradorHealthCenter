@@ -174,8 +174,8 @@
                           <Component id="cbHowToTake" alignment="0" max="32767" attributes="0"/>
                           <Group type="102" alignment="0" attributes="0">
                               <Group type="103" groupAlignment="0" attributes="0">
-                                  <Component id="lblQty" alignment="0" min="-2" max="-2" attributes="0"/>
-                                  <Component id="spQty" alignment="0" min="-2" pref="135" max="-2" attributes="0"/>
+                                  <Component id="lblQty" min="-2" max="-2" attributes="0"/>
+                                  <Component id="spQty" min="-2" max="-2" attributes="0"/>
                               </Group>
                               <EmptySpace max="-2" attributes="0"/>
                               <Group type="103" groupAlignment="0" attributes="0">
@@ -196,7 +196,7 @@
                               <Component id="btnUpdate" min="-2" pref="160" max="-2" attributes="0"/>
                           </Group>
                           <Component id="btnNewMedicine" max="32767" attributes="0"/>
-                          <Component id="spSupplyDays" alignment="0" min="-2" pref="79" max="-2" attributes="0"/>
+                          <Component id="spSupplyDays" alignment="0" min="-2" max="-2" attributes="0"/>
                       </Group>
                       <EmptySpace pref="14" max="32767" attributes="0"/>
                   </Group>

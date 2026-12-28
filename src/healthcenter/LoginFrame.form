@@ -148,7 +148,7 @@
         </DimensionLayout>
         <DimensionLayout dim="1">
           <Group type="103" groupAlignment="0" attributes="0">
-              <EmptySpace min="0" pref="349" max="32767" attributes="0"/>
+              <EmptySpace min="0" pref="377" max="32767" attributes="0"/>
           </Group>
         </DimensionLayout>
       </Layout>
@@ -181,6 +181,7 @@
                                   <Component id="txtUsername" linkSize="6" alignment="0" max="32767" attributes="0"/>
                               </Group>
                               <Component id="txtPassword" linkSize="6" alignment="0" min="-2" pref="310" max="-2" attributes="0"/>
+                              <Component id="lblForgotPass" alignment="0" min="-2" pref="293" max="-2" attributes="0"/>
                           </Group>
                       </Group>
                       <Component id="jLabel4" max="32767" attributes="0"/>
@@ -203,13 +204,15 @@
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="txtPassword" linkSize="4" min="-2" pref="31" max="-2" attributes="0"/>
                   <EmptySpace max="-2" attributes="0"/>
-                  <Component id="chkShowPass" min="-2" pref="45" max="-2" attributes="0"/>
+                  <Component id="chkShowPass" min="-2" pref="39" max="-2" attributes="0"/>
                   <EmptySpace max="-2" attributes="0"/>
-                  <Group type="103" groupAlignment="3" attributes="0">
-                      <Component id="btnLogin" linkSize="2" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
-                      <Component id="btnExit" linkSize="2" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
+                  <Group type="103" groupAlignment="0" attributes="0">
+                      <Component id="btnExit" linkSize="2" min="-2" pref="32" max="-2" attributes="0"/>
+                      <Component id="btnLogin" linkSize="2" alignment="0" min="-2" pref="32" max="-2" attributes="0"/>
                   </Group>
-                  <EmptySpace pref="21" max="32767" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
+                  <Component id="lblForgotPass" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="32767" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>
@@ -289,6 +292,20 @@
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="txtPasswordActionPerformed"/>
             <EventHandler event="keyPressed" listener="java.awt.event.KeyListener" parameters="java.awt.event.KeyEvent" handler="txtPasswordKeyPressed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JLabel" name="lblForgotPass">
+          <Properties>
+            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="94" green="52" red="1a" type="rgb"/>
+            </Property>
+            <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;u&gt;Forgot Password?&lt;/u&gt;&lt;/html&gt;"/>
+            <Property name="cursor" type="java.awt.Cursor" editor="org.netbeans.modules.form.editors2.CursorEditor">
+              <Color id="Hand Cursor"/>
+            </Property>
+          </Properties>
+          <Events>
+            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="lblForgotPassMouseClicked"/>
           </Events>
         </Component>
       </SubComponents>

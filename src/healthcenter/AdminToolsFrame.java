@@ -100,6 +100,7 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         btnDeleteStaff = new javax.swing.JButton();
         btnResetPass = new javax.swing.JButton();
         btnAddStaff = new javax.swing.JButton();
+        btnRegenCode = new javax.swing.JButton();
         jPanel3 = new javax.swing.JPanel();
         jLabel3 = new javax.swing.JLabel();
         jScrollPane3 = new javax.swing.JScrollPane();
@@ -235,12 +236,20 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         btnAddStaff.setText("Add Staff Account");
         btnAddStaff.addActionListener(this::btnAddStaffActionPerformed);
 
+        btnRegenCode.setBackground(new java.awt.Color(26, 82, 148));
+        btnRegenCode.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        btnRegenCode.setForeground(new java.awt.Color(255, 255, 255));
+        btnRegenCode.setText("Regenerate Recovery Code");
+        btnRegenCode.addActionListener(this::btnRegenCodeActionPerformed);
+
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
         jPanel2Layout.setHorizontalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(btnRegenCode)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(btnAddStaff)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(btnResetPass, javax.swing.GroupLayout.PREFERRED_SIZE, 123, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -265,7 +274,8 @@ public class AdminToolsFrame extends javax.swing.JFrame {
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(btnResetPass, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnAddStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnDeleteStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(btnDeleteStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnRegenCode, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(20, 20, 20))
         );
 
@@ -404,6 +414,11 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         // TODO add your handling code here:
         restoreSelectedSenior();
     }//GEN-LAST:event_btnRestoreSeniorActionPerformed
+
+    private void btnRegenCodeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegenCodeActionPerformed
+        // TODO add your handling code here:
+        regenerateAdminRecoveryCode();
+    }//GEN-LAST:event_btnRegenCodeActionPerformed
     
     private void loadAuditLogs(String keyword) {
         DefaultTableModel model = (DefaultTableModel) tblAudit.getModel();
@@ -510,20 +525,35 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             return;
         }
 
-        String sql = "INSERT INTO staff_users (username, password, full_name, role) VALUES (?, ?, ?, ?)";
+        boolean isNewAdmin = "ADMIN".equalsIgnoreCase(r);
+        String plainCode = isNewAdmin ? SecurityUtil.generateRecoveryCode() : null;
+        String sql = isNewAdmin
+                ? "INSERT INTO staff_users (username, password, full_name, role, recovery_code_hash, recovery_code_set_at) VALUES (?, ?, ?, ?, ?, NOW())"
+                : "INSERT INTO staff_users (username, password, full_name, role) VALUES (?, ?, ?, ?)";
+
         try (Connection conn = DatabaseConnection.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, u);
             pstmt.setString(2, SecurityUtil.hashPassword(p));
             pstmt.setString(3, n);
             pstmt.setString(4, r);
+            if (isNewAdmin) {
+                pstmt.setString(5, SecurityUtil.hashRecoveryCode(plainCode));
+            }
             pstmt.executeUpdate();
 
             SecurityUtil.logAudit(currentUsername, currentRole, "CREATE_STAFF", "",
                     "Created staff account '" + u + "' with role " + r);
+            if (isNewAdmin) {
+                SecurityUtil.logAudit(currentUsername, currentRole, "RECOVERY_CODE_CREATED", "",
+                        "Generated initial recovery code for ADMIN '" + u + "'");
+            }
             loadStaffUsers();
             loadAuditLogs(txtAuditFilter.getText().trim());
             JOptionPane.showMessageDialog(this, "Staff account created!");
+            if (isNewAdmin) {
+                SecurityUtil.showRecoveryCodeOnceDialog(this, u, plainCode);
+            }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Error creating staff: " + e.getMessage());
         }
@@ -535,9 +565,11 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Please select a staff member first.");
             return;
         }
+        
         int id = Integer.parseInt(tblStaff.getValueAt(row, 0).toString());
         String uname = tblStaff.getValueAt(row, 1).toString();
-
+        String targetRole = tblStaff.getValueAt(row, 3).toString();
+        
         JPasswordField txtNewPass = new JPasswordField(16);
         int res = JOptionPane.showConfirmDialog(this, txtNewPass,
                 "Enter New Password for '" + uname + "' (min 6 chars):",
@@ -551,18 +583,80 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             return;
         }
 
+        boolean isTargetAdmin = "ADMIN".equalsIgnoreCase(targetRole);
+        String plainCode = isTargetAdmin ? SecurityUtil.generateRecoveryCode() : null;
+        String sql = isTargetAdmin
+                ? "UPDATE staff_users SET password = ?, recovery_code_hash = ?, recovery_code_set_at = NOW() WHERE id = ?"
+                : "UPDATE staff_users SET password = ? WHERE id = ?";
+
         try (Connection conn = DatabaseConnection.connect();
-             PreparedStatement pstmt = conn.prepareStatement("UPDATE staff_users SET password = ? WHERE id = ?")) {
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, SecurityUtil.hashPassword(newPass));
-            pstmt.setInt(2, id);
+            if (isTargetAdmin) {
+                pstmt.setString(2, SecurityUtil.hashRecoveryCode(plainCode));
+                pstmt.setInt(3, id);
+            } else {
+                pstmt.setInt(2, id);
+            }
             pstmt.executeUpdate();
 
             SecurityUtil.logAudit(currentUsername, currentRole, "RESET_PASSWORD", "",
                     "Admin reset password for '" + uname + "'");
+            if (isTargetAdmin) {
+                SecurityUtil.logAudit(currentUsername, currentRole, "RECOVERY_CODE_CREATED", "",
+                        "Issued new recovery code on password reset for ADMIN '" + uname + "'");
+            }
             loadAuditLogs(txtAuditFilter.getText().trim());
             JOptionPane.showMessageDialog(this, "Password reset for '" + uname + "'.");
+            if (isTargetAdmin) {
+                SecurityUtil.showRecoveryCodeOnceDialog(this, uname, plainCode);
+            }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Error: " + e.getMessage());
+        }
+    }
+    
+    private void regenerateAdminRecoveryCode() {
+        int row = tblStaff.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Please select an ADMIN account from the table first.",
+                    "No Account Selected", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int id = Integer.parseInt(tblStaff.getValueAt(row, 0).toString());
+        String uname = tblStaff.getValueAt(row, 1).toString();
+        String role = tblStaff.getValueAt(row, 3).toString();
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            JOptionPane.showMessageDialog(this,
+                    "Recovery codes are for ADMIN accounts only.\nFor NURSE or BHW accounts, use 'Reset Password'.",
+                    "Admin Accounts Only", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Generate a NEW one-time recovery code for ADMIN '" + uname + "'?\n"
+                + "(Any previous recovery code for this account will stop working immediately.)",
+                "Regenerate Recovery Code", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        String plainCode = SecurityUtil.generateRecoveryCode();
+        String sql = "UPDATE staff_users SET recovery_code_hash = ?, recovery_code_set_at = NOW() WHERE id = ?";
+        try (Connection conn = DatabaseConnection.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, SecurityUtil.hashRecoveryCode(plainCode));
+            ps.setInt(2, id);
+            ps.executeUpdate();
+
+            SecurityUtil.logAudit(currentUsername, currentRole, "RECOVERY_CODE_CREATED", "",
+                    "Regenerated recovery code for ADMIN '" + uname + "'");
+            loadAuditLogs(txtAuditFilter.getText().trim());
+            SecurityUtil.showRecoveryCodeOnceDialog(this, uname, plainCode);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Error generating recovery code: " + e.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
     
@@ -684,6 +778,7 @@ public class AdminToolsFrame extends javax.swing.JFrame {
     private javax.swing.JButton btnAuditSearch;
     private javax.swing.JButton btnClearTestData;
     private javax.swing.JButton btnDeleteStaff;
+    private javax.swing.JButton btnRegenCode;
     private javax.swing.JButton btnResetPass;
     private javax.swing.JButton btnRestoreSenior;
     private javax.swing.JLabel jLabel1;

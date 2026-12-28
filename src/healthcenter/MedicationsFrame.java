@@ -532,6 +532,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
         if (!isNurseOrAdmin()) return;
         Integer shortestDays = MedicineDAO.getShortestSupplyDays(seniorId);
         int supplyDays = (shortestDays != null) ? shortestDays : 30;
+        int bufferDays = MedicineDAO.getEarlyBufferDays(supplyDays);
         int earlyDays = MedicineDAO.calculateEarlyPickupDays(supplyDays);
         LocalDate newDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), supplyDays);
 
@@ -540,9 +541,9 @@ public class MedicationsFrame extends javax.swing.JFrame {
                 : "No supply days set yet — using standard 30-day supply:";
 
         int res = JOptionPane.showConfirmDialog(this,
-                note + "\n\n1-Week Early Refill Rule (" + supplyDays + " - 7 days = " + earlyDays + " days)"
+                note + "\n\nEarly Refill Rule (" + supplyDays + " - " + bufferDays + " days = " + earlyDays + " days)"
                 + "\nSet Next Prescription Date for " + seniorName + " to: " + newDate + "?",
-                "Set 1-Week Early Refill Date", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                "Set Early Refill Date", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (res != JOptionPane.YES_OPTION) return;
 
         try (Connection conn = DatabaseConnection.connect();
@@ -553,9 +554,10 @@ public class MedicationsFrame extends javax.swing.JFrame {
             ps.executeUpdate();
 
             SecurityUtil.logAudit(currentUsername, currentRole, "SET_EARLY_REFILL", oscaId,
-                    "Set early refill date to " + newDate + " (" + supplyDays + "d supply - 7d buffer)");
+                    "Set early refill date to " + newDate + " (" + supplyDays + "d supply - " + bufferDays + "d buffer)");
+            String earlyText = (bufferDays == 7) ? "1 week" : (bufferDays + " day(s)");
             JOptionPane.showMessageDialog(this,
-                    "Next Prescription Date set to " + newDate + " (1 week before medicine runs out).",
+                    "Next Prescription Date set to " + newDate + " (" + earlyText + " before medicine runs out).",
                     "Refill Date Updated", JOptionPane.INFORMATION_MESSAGE);
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Error updating date: " + ex.getMessage(),
@@ -719,7 +721,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
                     .addGroup(pnlFormCardLayout.createSequentialGroup()
                         .addGroup(pnlFormCardLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(lblQty, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(spQty, javax.swing.GroupLayout.PREFERRED_SIZE, 135, javax.swing.GroupLayout.PREFERRED_SIZE))
+                            .addComponent(spQty, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addGroup(pnlFormCardLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(lblUnit, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
@@ -735,7 +737,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btnUpdate, javax.swing.GroupLayout.PREFERRED_SIZE, 160, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(btnNewMedicine, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(spSupplyDays, javax.swing.GroupLayout.PREFERRED_SIZE, 79, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(spSupplyDays, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap(14, Short.MAX_VALUE))
         );
         pnlFormCardLayout.setVerticalGroup(

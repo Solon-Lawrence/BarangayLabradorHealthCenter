@@ -17,6 +17,15 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import java.awt.Component;
+import java.awt.Font;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.print.PrinterException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 public class SecurityUtil {
 
@@ -153,10 +162,101 @@ public class SecurityUtil {
                     "Password changed successfully!",
                     "Success", JOptionPane.INFORMATION_MESSAGE);
 
-        } catch (SQLException e) {
+                    
+
+            } catch (SQLException e) {
             JOptionPane.showMessageDialog(parent,
                     "Error updating password: " + e.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // =========================================================================
+    // PHASE 2: OFFLINE ADMIN RECOVERY CODE HELPERS (FORMAT: XXXX-XXXX-XXXX)
+    // =========================================================================
+
+    private static final String RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+    /** Generates a 12-character one-time recovery code (XXXX-XXXX-XXXX), excluding 0/O/1/I/L. */
+    public static String generateRecoveryCode() {
+        SecureRandom rnd = new SecureRandom();
+        StringBuilder sb = new StringBuilder(14);
+        for (int i = 0; i < 12; i++) {
+            if (i == 4 || i == 8) {
+                sb.append('-');
+            }
+            sb.append(RECOVERY_ALPHABET.charAt(rnd.nextInt(RECOVERY_ALPHABET.length())));
+        }
+        return sb.toString();
+    }
+
+    /** Normalizes user input (uppercase, strips spaces/dashes) so typing with or without dashes works. */
+    public static String normalizeRecoveryCode(String rawCode) {
+        if (rawCode == null) return "";
+        return rawCode.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
+    }
+
+    public static String hashRecoveryCode(String plainCode) {
+        return hashPassword(normalizeRecoveryCode(plainCode));
+    }
+
+    public static boolean verifyRecoveryCode(String inputCode, String storedHash) {
+        String clean = normalizeRecoveryCode(inputCode);
+        if (clean.length() != 12 || storedHash == null || storedHash.isEmpty()) {
+            return false;
+        }
+        return verifyPassword(clean, storedHash);
+    }
+
+    /** Displays a newly generated one-time recovery code ONCE with Print and Copy buttons. */
+    public static void showRecoveryCodeOnceDialog(Component parent, String username, String plainCode) {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        String sheet =
+                "==================================================\n" +
+                "      BARANGAY LABRADOR HEALTH CENTER (ORMOC)     \n" +
+                "        ADMIN ONE-TIME PASSWORD RECOVERY CODE     \n" +
+                "==================================================\n\n" +
+                "Admin Username : " + username + "\n" +
+                "Issued On      : " + timestamp + "\n\n" +
+                "RECOVERY CODE  :  " + plainCode + "\n\n" +
+                "--------------------------------------------------\n" +
+                "SECURITY INSTRUCTIONS:\n" +
+                "1. This code is shown ONLY ONCE and is NEVER\n" +
+                "   stored in plain text in the database.\n" +
+                "2. Print and keep it in a sealed envelope with\n" +
+                "   the Barangay Health Officer or Captain.\n" +
+                "3. After one successful recovery, this code stops\n" +
+                "   working and a new code will be issued.\n" +
+                "==================================================";
+
+        JTextArea area = new JTextArea(sheet, 16, 52);
+        area.setEditable(false);
+        area.setFont(new Font("Monospaced", Font.BOLD, 12));
+        area.setCaretPosition(0);
+
+        Object[] options = {"Print Recovery Sheet", "Copy Code", "I Have Saved It"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(parent,
+                    new JScrollPane(area),
+                    "One-Time Admin Recovery Code — Save Now",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                    null, options, options[0]);
+            if (choice == 0) {
+                try {
+                    area.print();
+                } catch (PrinterException ex) {
+                    JOptionPane.showMessageDialog(parent, "Print Error: " + ex.getMessage(),
+                            "Print Error", JOptionPane.ERROR_MESSAGE);
+                }
+            } else if (choice == 1) {
+                Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(new StringSelection(plainCode), null);
+                JOptionPane.showMessageDialog(parent,
+                        "Recovery code copied to clipboard!\nPaste or print it somewhere safe, then close this window.",
+                        "Copied", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                break;
+            }
         }
     }
 }

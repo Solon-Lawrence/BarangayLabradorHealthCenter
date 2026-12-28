@@ -130,6 +130,8 @@ public class DatabaseConnection {
             // 2. Safely upgrade existing tables (for databases created earlier)
             ensureColumn(stmt, "ALTER TABLE senior_citizens ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0");
             stmt.executeUpdate("ALTER TABLE staff_users MODIFY COLUMN password VARCHAR(255) NOT NULL");
+            ensureColumn(stmt, "ALTER TABLE staff_users ADD COLUMN recovery_code_hash VARCHAR(255) NULL");
+            ensureColumn(stmt, "ALTER TABLE staff_users ADD COLUMN recovery_code_set_at TIMESTAMP NULL");
 
             // 3. Migrate any legacy plain-text passwords (e.g., old 'admin' / '1234') to PBKDF2 hashes
             migrateLegacyUsers(conn);

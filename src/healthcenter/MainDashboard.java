@@ -1958,7 +1958,7 @@ int viewRow = tblNotices.getSelectedRow();
 
     private void btnRx7ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRx7ActionPerformed
         // TODO add your handling code here:
-        setNextRxDaysFromToday(7);
+        setNextRxDaysFromToday(MedicineDAO.calculateEarlyPickupDays(7)); // 5 days (2 days early)
     }//GEN-LAST:event_btnRx7ActionPerformed
 
     private void btnRx15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRx15ActionPerformed
@@ -2019,39 +2019,52 @@ int viewRow = tblNotices.getSelectedRow();
               ? "\n(Note: Late pickup — next refill date is calculated from TODAY so their supply stays aligned.)"
               : "";
 
-      
       int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
       Integer shortestSupply = (sid > 0) ? MedicineDAO.getShortestSupplyDays(sid) : null;
-      String supplyHint = (shortestSupply != null)
-              ? "\nAssigned supply: " + shortestSupply + " days -> Suggested 1-week early pickup: +"
-                + MedicineDAO.calculateEarlyPickupDays(shortestSupply) + " days ("
-                + MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), shortestSupply) + ")"
-              : "\n1-Week Early Refill Rule: seniors return 7 days BEFORE their supply runs out.";
+      String supplyHint;
+      if (shortestSupply != null) {
+          int buf = MedicineDAO.getEarlyBufferDays(shortestSupply);
+          String bufText = (buf == 7) ? "1 week early" : (buf + " days early");
+          supplyHint = "\nAssigned supply: " + shortestSupply + " days -> Suggested pickup (" + bufText + "): +"
+                  + MedicineDAO.calculateEarlyPickupDays(shortestSupply) + " days ("
+                  + MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), shortestSupply) + ")";
+      } else {
+          supplyHint = "\nEarly Refill Rule: 15d+ supplies return 1 week early; 7d supplies return 2 days early.";
+      }
 
-      Object[] options = {"15d Supply (+8d)", "30d Supply (+23d)", "60d Supply (+53d)", "Custom Date...", "Cancel"};
+      Object[] options = {
+          "7d Supply (+5d)",
+          "15d Supply (+8d)",
+          "30d Supply (+23d)",
+          "60d Supply (+53d)",
+          "Custom Date...",
+          "Cancel"
+      };
       int choice = JOptionPane.showOptionDialog(this,
               "Mark prescription as PICKED UP for:\n" + fullName + " (" + oscaId + ")" + lateNote + supplyHint
-              + "\n\nSelect supply given (return date is automatically set 1 week early from " + LocalDate.now() + "):",
-              "Confirm Prescription Pickup (1-Week Early Refill)",
-              JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
+              + "\n\nSelect supply given (return date is automatically scheduled early from " + LocalDate.now() + "):",
+              "Confirm Prescription Pickup (Early Refill)",
+              JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[2]);
 
-      if (choice == 4 || choice == JOptionPane.CLOSED_OPTION) {
+      if (choice == 5 || choice == JOptionPane.CLOSED_OPTION) {
           return;
       }
 
       LocalDate newRxDate;
       if (choice == 0) {
-          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 15);
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 7);
       } else if (choice == 1) {
-          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 30);
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 15);
       } else if (choice == 2) {
+          newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 30);
+      } else if (choice == 3) {
           newRxDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), 60);
       } else {
           int defaultDays = (shortestSupply != null) ? MedicineDAO.calculateEarlyPickupDays(shortestSupply) : 23;
           newRxDate = CalendarPickerDialog.showDialog(this, LocalDate.now().plusDays(defaultDays), false);
           if (newRxDate == null) return;
       }
-
+      
       int daysLate = 0;
       try {
           long diff = ChronoUnit.DAYS.between(LocalDate.parse(scheduledDate.trim()), LocalDate.now());
@@ -2317,12 +2330,13 @@ int viewRow = tblNotices.getSelectedRow();
         });
 
         // 3c. Update Quick Rx Preset buttons to reflect the 1-week (7-day) early refill rule
-        btnRx7.setText("+7d");
-        btnRx7.setToolTipText("Return in 7 days");
-        btnRx15.setText("15d->8");
-        btnRx15.setToolTipText("15-day supply minus 1-week buffer = return in 8 days");
-        btnRx30.setText("30d->23");
-        btnRx30.setToolTipText("30-day supply (e.g., Losartan) minus 1-week buffer = return in 23 days");
+        // 3c. Update Quick Rx Preset buttons to reflect scaled early refill rule
+        btnRx7.setText("7d");
+        btnRx7.setToolTipText("7-day (1-week) supply minus 2-day buffer = return in 5 days");
+        btnRx15.setText("15d");
+        btnRx15.setToolTipText("15-day supply minus 7-day buffer = return in 8 days");
+        btnRx30.setText("30d");
+        btnRx30.setToolTipText("30-day supply (e.g., Losartan) minus 7-day buffer = return in 23 days");
         
         // 3. Make Next Prescription Date read-only (must use Calendar Picker or Preset Buttons)
         txtNextDate.setEditable(false);
