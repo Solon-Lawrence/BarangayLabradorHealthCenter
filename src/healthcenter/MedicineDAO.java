@@ -76,9 +76,17 @@ public class MedicineDAO {
      * Calculates the early pickup date: 1 week (7 days) before the medicine runs out.
      * Example: 30-day supply -> return in 23 days; 15-day supply -> return in 8 days.
      */
+    /** Returns the early-refill buffer in days based on supply length. */
+    public static int getEarlyBufferDays(int supplyDays) {
+        if (supplyDays >= 15) return EARLY_REFILL_BUFFER_DAYS; // 7 days (1 week early)
+        if (supplyDays >= 8)  return 3;                        // 8–14d supply -> 3 days early
+        if (supplyDays >= 4)  return 2;                        // 4–7d supply (1 wk) -> 2 days early
+        return 1;                                              // 1–3d supply -> 1 day early
+    }
+
     public static int calculateEarlyPickupDays(int supplyDays) {
         if (supplyDays <= 1) return 1;
-        return Math.max(1, supplyDays - EARLY_REFILL_BUFFER_DAYS);
+        return Math.max(1, supplyDays - getEarlyBufferDays(supplyDays));
     }
 
     public static LocalDate calculateEarlyRefillDate(LocalDate fromDate, int supplyDays) {
