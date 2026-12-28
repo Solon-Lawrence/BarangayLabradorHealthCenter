@@ -13,6 +13,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.util.Collections;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 
 public class MedicineDAO {
 
@@ -511,5 +524,164 @@ public class MedicineDAO {
         } finally {
             conn.setAutoCommit(prevAutoCommit);
         }
+    }
+    
+    // =========================================================================
+    // PHASE 3: DISPENSED QUANTITIES AT MARK PICKED UP & PICKUP HISTORY
+    // =========================================================================
+
+    public static class DispensedItem {
+        public final Integer medicineId;
+        public final String medicineLabel;
+        public final int qtyGiven;
+        public final String unit;
+
+        public DispensedItem(Integer medicineId, String medicineLabel, int qtyGiven, String unit) {
+            this.medicineId = medicineId;
+            this.medicineLabel = medicineLabel;
+            this.qtyGiven = qtyGiven;
+            this.unit = (unit == null || unit.trim().isEmpty()) ? "tablets" : unit.trim();
+        }
+    }
+
+    /**
+     * Prompts Nurse/Admin to confirm or adjust the exact quantity dispensed for each assigned medicine.
+     * Returns null if cancelled; returns empty list if the senior has no assigned catalog medicines yet.
+     */
+    public static List<DispensedItem> showDispenseConfirmDialog(Component parent, int seniorId, String fullName) {
+        List<SeniorMedication> meds;
+        try {
+            meds = getSeniorMedications(seniorId);
+        } catch (SQLException ex) {
+            return Collections.emptyList();
+        }
+        if (meds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        JPanel grid = new JPanel(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(4, 6, 4, 6);
+        gc.anchor = GridBagConstraints.WEST;
+
+        gc.gridx = 0; gc.gridy = 0;
+        JLabel h1 = new JLabel("Medicine");
+        h1.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        grid.add(h1, gc);
+
+        gc.gridx = 1;
+        JLabel h2 = new JLabel("Qty Given (0 = skipped)");
+        h2.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        grid.add(h2, gc);
+
+        gc.gridx = 2;
+        JLabel h3 = new JLabel("Unit");
+        h3.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        grid.add(h3, gc);
+
+        List<JSpinner> spinners = new ArrayList<>();
+        for (int i = 0; i < meds.size(); i++) {
+            SeniorMedication m = meds.get(i);
+            int defaultQty = (m.qtyPerRefill != null && m.qtyPerRefill > 0) ? m.qtyPerRefill : 30;
+            JSpinner sp = new JSpinner(new SpinnerNumberModel(defaultQty, 0, 999, 1));
+            sp.setPreferredSize(new Dimension(80, 26));
+            spinners.add(sp);
+
+            gc.gridy = i + 1;
+            gc.gridx = 0;
+            grid.add(new JLabel(m.medicineLabel), gc);
+            gc.gridx = 1;
+            grid.add(sp, gc);
+            gc.gridx = 2;
+            grid.add(new JLabel(m.unit), gc);
+        }
+
+        JScrollPane scroll = new JScrollPane(grid);
+        scroll.setPreferredSize(new Dimension(430, Math.min(260, 55 + meds.size() * 34)));
+
+        int res = JOptionPane.showConfirmDialog(parent, scroll,
+                "Confirm Quantities Dispensed — " + fullName,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (res != JOptionPane.OK_OPTION) {
+            return null;
+        }
+
+        List<DispensedItem> given = new ArrayList<>();
+        for (int i = 0; i < meds.size(); i++) {
+            int qty = (Integer) spinners.get(i).getValue();
+            if (qty > 0) {
+                SeniorMedication m = meds.get(i);
+                given.add(new DispensedItem(m.medicineId, m.medicineLabel, qty, m.unit));
+            }
+        }
+        return given;
+    }
+
+    /** Saves dispensed medicine quantities inside an active transaction. */
+    public static void saveDispenseLog(Connection conn, int pickupId, int seniorId,
+                                       List<DispensedItem> items) throws SQLException {
+        if (items == null || items.isEmpty()) return;
+        String sql = "INSERT INTO medicine_dispense_log "
+                + "(pickup_id, senior_id, medicine_id, medicine_label, qty_given, unit) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (DispensedItem item : items) {
+                ps.setInt(1, pickupId);
+                ps.setInt(2, seniorId);
+                if (item.medicineId == null) {
+                    ps.setNull(3, Types.INTEGER);
+                } else {
+                    ps.setInt(3, item.medicineId);
+                }
+                ps.setString(4, item.medicineLabel);
+                ps.setInt(5, item.qtyGiven);
+                ps.setString(6, item.unit);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** Formats a list of dispensed items into a compact readable string. */
+    public static String formatDispensedSummary(List<DispensedItem> items) {
+        if (items == null || items.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append(", ");
+            DispensedItem it = items.get(i);
+            sb.append(it.medicineLabel).append(" (").append(it.qtyGiven).append(" ").append(it.unit).append(")");
+        }
+        return sb.toString();
+    }
+
+    /** Loads dispensed medicine summaries keyed by pickup_history.id for PickupHistoryFrame. */
+    public static Map<Integer, String> getDispensedSummaryMapByOsca(String oscaId) {
+        Map<Integer, StringBuilder> builders = new HashMap<>();
+        String sql = "SELECT d.pickup_id, d.medicine_label, d.qty_given, d.unit "
+                + "FROM medicine_dispense_log d "
+                + "JOIN pickup_history h ON d.pickup_id = h.id "
+                + "WHERE h.osca_id = ? "
+                + "ORDER BY d.pickup_id DESC, d.id ASC";
+        try (Connection conn = DatabaseConnection.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, oscaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int pid = rs.getInt("pickup_id");
+                    String entry = rs.getString("medicine_label")
+                            + " (" + rs.getInt("qty_given") + " " + rs.getString("unit") + ")";
+                    builders.computeIfAbsent(pid, k -> new StringBuilder());
+                    StringBuilder sb = builders.get(pid);
+                    if (sb.length() > 0) sb.append(", ");
+                    sb.append(entry);
+                }
+            }
+        } catch (SQLException ignored) {}
+
+        Map<Integer, String> result = new HashMap<>();
+        for (Map.Entry<Integer, StringBuilder> e : builders.entrySet()) {
+            result.put(e.getKey(), e.getValue().toString());
+        }
+        return result;
     }
 }

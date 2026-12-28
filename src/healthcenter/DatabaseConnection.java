@@ -103,6 +103,19 @@ public class DatabaseConnection {
                 + "CONSTRAINT fk_sm_senior FOREIGN KEY (senior_id) REFERENCES senior_citizens(id) ON DELETE CASCADE, "
                 + "CONSTRAINT fk_sm_medicine FOREIGN KEY (medicine_id) REFERENCES medicines(id)"
                 + ");";
+        
+        String createDispenseLogSQL = "CREATE TABLE IF NOT EXISTS medicine_dispense_log ("
+                + "id INT PRIMARY KEY AUTO_INCREMENT, "
+                + "pickup_id INT NOT NULL, "
+                + "senior_id INT NOT NULL, "
+                + "medicine_id INT NULL, "
+                + "medicine_label VARCHAR(160) NOT NULL, "
+                + "qty_given INT NOT NULL, "
+                + "unit VARCHAR(30) NOT NULL DEFAULT 'tablets', "
+                + "dispensed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+                + "CONSTRAINT fk_mdl_pickup FOREIGN KEY (pickup_id) REFERENCES pickup_history(id) ON DELETE CASCADE, "
+                + "CONSTRAINT fk_mdl_senior FOREIGN KEY (senior_id) REFERENCES senior_citizens(id) ON DELETE CASCADE"
+                + ");";
 
         try (Connection serverConn = DriverManager.getConnection(SERVER_URL, DB_USER, DB_PASS);
              Statement serverStmt = serverConn.createStatement()) {
@@ -125,6 +138,9 @@ public class DatabaseConnection {
             stmt.executeUpdate(createDoctorScheduleSQL);
             stmt.executeUpdate(createMedicinesSQL);
             stmt.executeUpdate(createSeniorMedsSQL);
+            stmt.executeUpdate(createMedicinesSQL);
+            stmt.executeUpdate(createSeniorMedsSQL);
+            stmt.executeUpdate(createDispenseLogSQL);
             ensureColumn(stmt, "ALTER TABLE senior_medications ADD COLUMN supply_days INT NULL");
 
             // 2. Safely upgrade existing tables (for databases created earlier)
@@ -152,6 +168,8 @@ public class DatabaseConnection {
             ensureIndex(stmt, "CREATE INDEX idx_doctor_schedule_date ON doctor_schedule(visit_date)");
             ensureIndex(stmt, "CREATE INDEX idx_senior_meds_senior ON senior_medications(senior_id)");
             ensureIndex(stmt, "CREATE INDEX idx_senior_meds_med ON senior_medications(medicine_id)");
+            ensureIndex(stmt, "CREATE INDEX idx_dispense_pickup ON medicine_dispense_log(pickup_id)");
+            ensureIndex(stmt, "CREATE INDEX idx_dispense_senior ON medicine_dispense_log(senior_id)");
             
             // One-time catalog seed + legacy maintenance_meds migration (safe: runs only if empty)
             MedicineDAO.seedDefaultCatalogAndMigrateLegacy(conn);

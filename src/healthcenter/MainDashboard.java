@@ -2071,13 +2071,20 @@ int viewRow = tblNotices.getSelectedRow();
           daysLate = (int) Math.max(0, diff);
       } catch (DateTimeParseException ignored) {}
 
+      List<MedicineDAO.DispensedItem> dispensed = (sid > 0)
+              ? MedicineDAO.showDispenseConfirmDialog(this, sid, fullName)
+              : java.util.Collections.emptyList();
+      if (dispensed == null) {
+          return; // User cancelled quantity confirmation
+      }
+
       String eventType = (daysLate > 0) ? "PICKED_UP_LATE" : "PICKED_UP_ON_TIME";
       String histNote = (daysLate > 0)
               ? "Picked up " + daysLate + " day(s) late; next refill " + newRxDate
               : "Picked up on schedule; next refill " + newRxDate;
 
       updateSeniorNextRxDate(oscaId, fullName, scheduledDate, newRxDate.toString(),
-              eventType, daysLate, histNote, "Prescription marked as picked up!");
+              eventType, daysLate, histNote, "Prescription marked as picked up!", sid, dispensed);
     }//GEN-LAST:event_btnMarkPickedUpActionPerformed
 
     private void btnRescheduleRxActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRescheduleRxActionPerformed
@@ -2120,22 +2127,30 @@ int viewRow = tblNotices.getSelectedRow();
         // TODO add your handling code here:
     }//GEN-LAST:event_miExportCsvActionPerformed
 
-        private void updateSeniorNextRxDate(String oscaId, String fullName, String scheduledDate,
+    private void updateSeniorNextRxDate(String oscaId, String fullName, String scheduledDate,
             String newDateIso, String eventType, int daysLate, String histNote, String title) {
+        updateSeniorNextRxDate(oscaId, fullName, scheduledDate, newDateIso,
+                eventType, daysLate, histNote, title, -1, null);
+    }
+
+    private void updateSeniorNextRxDate(String oscaId, String fullName, String scheduledDate,
+            String newDateIso, String eventType, int daysLate, String histNote, String title,
+            int seniorId, List<MedicineDAO.DispensedItem> dispensedItems) {
         String updateSql = "UPDATE senior_citizens SET next_prescription_date = ? WHERE osca_id = ?";
         String histSql = "INSERT INTO pickup_history "
                 + "(osca_id, scheduled_date, action_date, event_type, days_late, notes, recorded_by) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.connect()) {
-            conn.setAutoCommit(false); // both saves succeed together, or neither does
+            conn.setAutoCommit(false);
             try {
                 try (PreparedStatement pstmt = conn.prepareStatement(updateSql)) {
                     pstmt.setString(1, newDateIso);
                     pstmt.setString(2, oscaId);
                     pstmt.executeUpdate();
                 }
-                try (PreparedStatement hstmt = conn.prepareStatement(histSql)) {
+                int pickupId = -1;
+                try (PreparedStatement hstmt = conn.prepareStatement(histSql, Statement.RETURN_GENERATED_KEYS)) {
                     hstmt.setString(1, oscaId);
                     hstmt.setString(2, scheduledDate);
                     hstmt.setString(3, LocalDate.now().toString());
@@ -2144,6 +2159,14 @@ int viewRow = tblNotices.getSelectedRow();
                     hstmt.setString(6, histNote);
                     hstmt.setString(7, currentUsername + " (" + currentRole + ")");
                     hstmt.executeUpdate();
+                    try (ResultSet keys = hstmt.getGeneratedKeys()) {
+                        if (keys.next()) {
+                            pickupId = keys.getInt(1);
+                        }
+                    }
+                }
+                if (pickupId > 0 && seniorId > 0 && dispensedItems != null && !dispensedItems.isEmpty()) {
+                    MedicineDAO.saveDispenseLog(conn, pickupId, seniorId, dispensedItems);
                 }
                 conn.commit();
             } catch (SQLException ex) {
@@ -2151,11 +2174,14 @@ int viewRow = tblNotices.getSelectedRow();
                 throw ex;
             }
 
-            SecurityUtil.logAudit(currentUsername, currentRole, eventType, oscaId,
-                    fullName + " — " + histNote);
+            String dispensedSummary = MedicineDAO.formatDispensedSummary(dispensedItems);
+            String auditMsg = fullName + " — " + histNote
+                    + (dispensedSummary.isEmpty() ? "" : " | Given: " + dispensedSummary);
+            SecurityUtil.logAudit(currentUsername, currentRole, eventType, oscaId, auditMsg);
 
+            String givenLine = dispensedSummary.isEmpty() ? "" : "\nMedicines Given: " + dispensedSummary;
             JOptionPane.showMessageDialog(this,
-                    title + "\n\nSenior: " + fullName + "\nNew Return Date: " + newDateIso,
+                    title + "\n\nSenior: " + fullName + givenLine + "\nNew Return Date: " + newDateIso,
                     "Updated", JOptionPane.INFORMATION_MESSAGE);
 
             loadNoticesData();

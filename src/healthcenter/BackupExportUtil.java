@@ -129,8 +129,9 @@ public class BackupExportUtil {
         }
 
         String[] tables = {
-            "senior_citizens", "medicines", "senior_medications",
-            "pickup_history", "staff_users", "audit_logs", "doctor_schedule"
+        "senior_citizens", "medicines", "senior_medications",
+        "pickup_history", "medicine_dispense_log",
+        "staff_users", "audit_logs", "doctor_schedule"
         };
         int totalRows = 0;
 

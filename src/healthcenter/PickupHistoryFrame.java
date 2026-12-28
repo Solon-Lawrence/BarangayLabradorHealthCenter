@@ -19,6 +19,7 @@ import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import java.util.Map;
 
 /**
  *
@@ -45,7 +46,7 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Prescription Pickup History — " + fullName);
         lblSeniorTitle.setText(fullName + "  (" + oscaId + ")");
-        setSize(840, 500);
+        setSize(1040, 520);
         setLocationRelativeTo(null);
         styleHistoryTable();
         loadHistory();
@@ -174,16 +175,26 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_btnPrintHistoryActionPerformed
     
     private void styleHistoryTable() {
+        tblHistory.setModel(new DefaultTableModel(
+                new Object[][]{},
+                new String[]{
+                    "Scheduled Date", "Action Date", "Event Type", "Days Late",
+                    "Medicines Given", "Recorded By", "Notes"
+                }) {
+            @Override
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return false;
+            }
+        });
+
         tblHistory.setRowHeight(26);
         tblHistory.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         tblHistory.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
         tblHistory.getTableHeader().setReorderingAllowed(false);
 
-        if (tblHistory.getColumnCount() >= 6) {
-            int[] widths = {105, 105, 140, 75, 110, 250};
-            for (int i = 0; i < widths.length; i++) {
-                tblHistory.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-            }
+        int[] widths = {95, 95, 130, 65, 240, 115, 230};
+        for (int i = 0; i < widths.length; i++) {
+            tblHistory.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
 
         tblHistory.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
@@ -193,6 +204,9 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
                 Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setHorizontalAlignment((column <= 3) ? SwingConstants.CENTER : SwingConstants.LEFT);
                 setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                setToolTipText((column == 4 && value != null && !"—".equals(value.toString()))
+                        ? value.toString() : null);
+
                 if (!isSelected) {
                     c.setBackground((row % 2 == 0) ? Color.WHITE : new Color(245, 248, 252));
                     c.setForeground(new Color(30, 35, 45));
@@ -215,7 +229,7 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
             }
         });
     }
-    
+
     private void loadHistory() {
         DefaultTableModel model = (DefaultTableModel) tblHistory.getModel();
         model.setRowCount(0);
@@ -224,28 +238,31 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
         String yearPrefix = currentYear + "-";
         int onTimeYear = 0, lateYear = 0, reschedYear = 0, totalAll = 0;
 
-        String sql = "SELECT scheduled_date, action_date, event_type, days_late, recorded_by, notes "
-                   + "FROM pickup_history WHERE osca_id = ? ORDER BY id DESC";
+        Map<Integer, String> dispensedMap = MedicineDAO.getDispensedSummaryMapByOsca(oscaId);
+        String sql = "SELECT id, scheduled_date, action_date, event_type, days_late, recorded_by, notes "
+                + "FROM pickup_history WHERE osca_id = ? ORDER BY id DESC";
 
         try (Connection conn = DatabaseConnection.connect();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, oscaId);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
+                    int pickupId = rs.getInt("id");
                     String sched = rs.getString("scheduled_date");
                     String actDate = rs.getString("action_date");
                     String event = rs.getString("event_type");
                     int daysLate = rs.getInt("days_late");
+                    String medsGiven = dispensedMap.getOrDefault(pickupId, "—");
 
                     model.addRow(new Object[]{
                         (sched == null || sched.isEmpty()) ? "--" : sched,
                         actDate,
                         event,
                         daysLate > 0 ? daysLate + "d" : "0",
+                        medsGiven,
                         rs.getString("recorded_by"),
                         rs.getString("notes")
                     });
-
                     totalAll++;
                     if (actDate != null && actDate.startsWith(yearPrefix)) {
                         if ("PICKED_UP_ON_TIME".equals(event)) {
@@ -265,10 +282,11 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
         if (totalAll == 0) {
             lblHistorySummary.setText("No pickup history recorded yet. Events save automatically on Mark Picked Up / Reschedule.");
         } else {
-            lblHistorySummary.setText(currentYear + " Summary:  " + onTimeYear + " On-Time  |  "
+            lblHistorySummary.setText(currentYear + " Summary: " + onTimeYear + " On-Time  |  "
                     + lateYear + " Late (Missed Date)  |  " + reschedYear + " Rescheduled  (All-Time: " + totalAll + ")");
         }
     }
+
     
     /**
      * @param args the command line arguments
