@@ -553,7 +553,10 @@ public class MedicineDAO {
         try {
             meds = getSeniorMedications(seniorId);
         } catch (SQLException ex) {
-            return Collections.emptyList();
+            JOptionPane.showMessageDialog(parent,
+                    "Unable to load assigned medicines:\n" + ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+            return null;
         }
         if (meds.isEmpty()) {
             return Collections.emptyList();
@@ -608,7 +611,16 @@ public class MedicineDAO {
 
         List<DispensedItem> given = new ArrayList<>();
         for (int i = 0; i < meds.size(); i++) {
-            int qty = (Integer) spinners.get(i).getValue();
+            JSpinner sp = spinners.get(i);
+            try {
+                sp.commitEdit();
+            } catch (java.text.ParseException ex) {
+                JOptionPane.showMessageDialog(parent,
+                        "Invalid quantity for " + meds.get(i).medicineLabel + ". Enter a whole number (0-999).",
+                        "Invalid Quantity", JOptionPane.WARNING_MESSAGE);
+                return null;
+            }
+            int qty = ((Number) sp.getValue()).intValue();
             if (qty > 0) {
                 SeniorMedication m = meds.get(i);
                 given.add(new DispensedItem(m.medicineId, m.medicineLabel, qty, m.unit));

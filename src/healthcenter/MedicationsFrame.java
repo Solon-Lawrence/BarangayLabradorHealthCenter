@@ -59,7 +59,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
     private String seniorName;
     private final String currentUsername;
     private final String currentRole;
-    private final Runnable onDataChanged;
+    private Runnable onDataChanged;
 
     private List<MedicineDAO.CatalogMedicine> fullCatalog = new ArrayList<>();
     private List<MedicineDAO.SeniorMedication> assignedList = new ArrayList<>();
@@ -70,11 +70,18 @@ public class MedicationsFrame extends javax.swing.JFrame {
     public static void openWindow(int seniorId, String oscaId, String seniorName,
                                   String username, String role, Runnable onDataChanged) {
         if (activeInstance != null && activeInstance.isDisplayable()) {
-            activeInstance.loadForSenior(seniorId, oscaId, seniorName);
-            activeInstance.setExtendedState(JFrame.NORMAL);
-            activeInstance.toFront();
-            activeInstance.requestFocus();
-            return;
+            boolean sameSession = activeInstance.currentUsername.equals(username)
+                    && activeInstance.currentRole.equalsIgnoreCase(role);
+            if (!sameSession) {
+                activeInstance.dispose();
+            } else {
+                activeInstance.onDataChanged = onDataChanged;
+                activeInstance.loadForSenior(seniorId, oscaId, seniorName);
+                activeInstance.setExtendedState(JFrame.NORMAL);
+                activeInstance.toFront();
+                activeInstance.requestFocus();
+                return;
+            }
         }
         activeInstance = new MedicationsFrame(seniorId, oscaId, seniorName, username, role, onDataChanged);
         activeInstance.setVisible(true);
@@ -389,6 +396,16 @@ public class MedicationsFrame extends javax.swing.JFrame {
                     "Select From Catalog", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        
+        try {
+            spQty.commitEdit();
+            spSupplyDays.commitEdit();
+        } catch (java.text.ParseException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Please enter valid whole numbers for Qty and Supply Days.",
+                    "Invalid Number", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
         int qtyVal = (Integer) spQty.getValue();
         Integer qty = (qtyVal <= 0) ? null : qtyVal;
@@ -426,7 +443,17 @@ public class MedicationsFrame extends javax.swing.JFrame {
                     "Invalid Medicine", JOptionPane.WARNING_MESSAGE);
             return;
         }
-
+        
+        try {
+            spQty.commitEdit();
+            spSupplyDays.commitEdit();
+        } catch (java.text.ParseException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Please enter valid whole numbers for Qty and Supply Days.",
+                    "Invalid Number", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        
         int qtyVal = (Integer) spQty.getValue();
         Integer qty = (qtyVal <= 0) ? null : qtyVal;
         int daysVal = (Integer) spSupplyDays.getValue();

@@ -102,6 +102,11 @@ public class MainDashboard extends javax.swing.JFrame {
         miChangePass.addActionListener(e -> SecurityUtil.showChangePasswordDialog(this, currentUsername, currentRole));
         miLogout.addActionListener(e -> {
             SecurityUtil.logAudit(currentUsername, currentRole, "LOGOUT", "", "User logged out");
+            for (java.awt.Window w : java.awt.Window.getWindows()) {
+                if (w != this && w.isDisplayable()) {
+                    w.dispose();
+                }
+            }
             new LoginFrame().setVisible(true);
             this.dispose();
         });
@@ -123,7 +128,8 @@ public class MainDashboard extends javax.swing.JFrame {
              new DoctorScheduleFrame(currentUsername, currentRole, refreshAll).setVisible(true));
         menuPatient.addSeparator();
         menuPatient.add(miDoctorSchedule);
-
+        
+        miExportCsv.setEnabled(isNurseOrAdmin());
         miBackupSql.setEnabled(isNurseOrAdmin());
         menuAdmin.setEnabled(isAdmin());
     }
@@ -1535,9 +1541,17 @@ String text = getSelectedBirthDate();
                            + "age = ?, address_zone = ?, contact_number = ?, "
                            + "next_prescription_date = ? WHERE id = ?";
 
-                try (Connection conn = DatabaseConnection.connect();
-                     PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
+                try (Connection conn = DatabaseConnection.connect()) {
+            conn.setAutoCommit(false);
+            try {
+                String oldOscaId = null;
+                try (PreparedStatement sel = conn.prepareStatement("SELECT osca_id FROM senior_citizens WHERE id = ?")) {
+                    sel.setInt(1, selectedSeniorId);
+                    try (ResultSet rs = sel.executeQuery()) {
+                        if (rs.next()) oldOscaId = rs.getString("osca_id");
+                    }
+                }
+                try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
                     pstmt.setString(1, oscaId);
                     pstmt.setString(2, fullName);
                     pstmt.setString(3, birthDate);
@@ -1547,6 +1561,20 @@ String text = getSelectedBirthDate();
                     pstmt.setString(7, nextDate);
                     pstmt.setInt(8, selectedSeniorId);
                     pstmt.executeUpdate();
+                }
+                if (oldOscaId != null && !oldOscaId.equals(oscaId)) {
+                    try (PreparedStatement updHist = conn.prepareStatement(
+                            "UPDATE pickup_history SET osca_id = ? WHERE osca_id = ?")) {
+                        updHist.setString(1, oscaId);
+                        updHist.setString(2, oldOscaId);
+                        updHist.executeUpdate();
+                    }
+                }
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            }
             
             SecurityUtil.logAudit(currentUsername, currentRole, "UPDATE_SENIOR", oscaId,
                 "Updated senior: " + fullName + " (" + zone + ")");
@@ -1724,33 +1752,36 @@ private static class PageResult {
     }
     
     private void tblSeniorsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblSeniorsMouseClicked
-int viewRow = tblSeniors.getSelectedRow();
-        if (viewRow < 0) return;
+    int viewRow = tblSeniors.getSelectedRow();
+            if (viewRow < 0) return;
 
-        int row = tblSeniors.convertRowIndexToModel(viewRow);
-        DefaultTableModel model = (DefaultTableModel) tblSeniors.getModel();
+            int row = tblSeniors.convertRowIndexToModel(viewRow);
+            DefaultTableModel model = (DefaultTableModel) tblSeniors.getModel();
 
-        selectedSeniorId = Integer.parseInt(model.getValueAt(row, 0).toString());
-        txtOscaId.setText(getCellText(model, row, 1));
-        txtFullName.setText(getCellText(model, row, 2));
-        setBirthDateDropdowns(getCellText(model, row, 3));  
+            selectedSeniorId = Integer.parseInt(model.getValueAt(row, 0).toString());
+            txtOscaId.setText(getCellText(model, row, 1));
+            txtFullName.setText(getCellText(model, row, 2));
+            setBirthDateDropdowns(getCellText(model, row, 3));  
 
-        String zoneVal = getCellText(model, row, 5);        
-        cbZone.setSelectedItem(zoneVal);
-        if (!zoneVal.equals(cbZone.getSelectedItem())) {
-            cbZone.setSelectedIndex(0); 
-        }
+            String zoneVal = getCellText(model, row, 5);        
+            cbZone.setSelectedItem(zoneVal);
+            if (!zoneVal.equals(cbZone.getSelectedItem())) {
+                cbZone.setSelectedIndex(0); 
+            }
 
-        txtContact.setText(getCellText(model, row, 6));
-        txtMeds.setText(getCellText(model, row, 7));
-        txtNextDate.setText(getCellText(model, row, 8));
-        updateAgePreview();
-        setRecordButtonState(true);
+            txtContact.setText(getCellText(model, row, 6));
+            txtMeds.setText(getCellText(model, row, 7));
+            txtNextDate.setText(getCellText(model, row, 8));
+            updateAgePreview();
+            setRecordButtonState(true);
+
+            int clickedRow = tblSeniors.rowAtPoint(evt.getPoint());
+            int clickedCol = tblSeniors.columnAtPoint(evt.getPoint());
+            if (javax.swing.SwingUtilities.isLeftMouseButton(evt) && clickedRow == viewRow && clickedCol == 7) {
+                openMedicationsForSenior(selectedSeniorId, getCellText(model, row, 1), getCellText(model, row, 2));
+            }
+
         
-        int clickedCol = tblSeniors.columnAtPoint(evt.getPoint());
-        if (clickedCol == 7) {
-        openMedicationsForSenior(selectedSeniorId, getCellText(model, row, 1), getCellText(model, row, 2));
-        }
     }//GEN-LAST:event_tblSeniorsMouseClicked
 
 
@@ -1817,8 +1848,9 @@ int viewRow = tblNotices.getSelectedRow();
                 "======================================"
         );
         txtSlipPreview.setCaretPosition(0);
+        int clickedRow = tblNotices.rowAtPoint(evt.getPoint());
         int clickedCol = tblNotices.columnAtPoint(evt.getPoint());
-        if (clickedCol == 3) {
+        if (javax.swing.SwingUtilities.isLeftMouseButton(evt) && clickedRow == viewRow && clickedCol == 3) {
             int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
             openMedicationsForSenior(sid, oscaId, fullName);
         }
@@ -2106,12 +2138,14 @@ int viewRow = tblNotices.getSelectedRow();
       LocalDate picked = CalendarPickerDialog.showDialog(this, LocalDate.now().plusDays(1), false);
       if (picked == null) return;
 
-      String reason = JOptionPane.showInputDialog(this,
-              "Optional follow-up note (e.g., 'Called family - will pick up Monday'):",
-              "Reschedule Follow-Up Note", JOptionPane.PLAIN_MESSAGE);
-      String noteText = (reason == null || reason.trim().isEmpty())
-              ? "Rescheduled to " + picked
-              : reason.trim() + " (New date: " + picked + ")";
+        String reason = JOptionPane.showInputDialog(this,
+                "Optional follow-up note (e.g., 'Called family - will pick up Monday'):",
+                "Reschedule Follow-Up Note", JOptionPane.PLAIN_MESSAGE);
+        if (reason == null) return;
+        String noteText = reason.trim().isEmpty()
+                ? "Rescheduled to " + picked
+                : reason.trim() + " (New date: " + picked + ")";
+        if (noteText.length() > 255) noteText = noteText.substring(0, 255);
 
       int daysLate = 0;
       try {

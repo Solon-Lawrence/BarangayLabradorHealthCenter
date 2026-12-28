@@ -42,10 +42,17 @@ public class AdminToolsFrame extends javax.swing.JFrame {
     }
 
     public AdminToolsFrame(String currentUsername, String currentRole,
-            int initialTabIndex, Runnable onDataChanged) {
+        int initialTabIndex, Runnable onDataChanged) {
         this.currentUsername = currentUsername;
         this.currentRole = currentRole;
         this.onDataChanged = onDataChanged;
+        
+        if (!"ADMIN".equalsIgnoreCase(this.currentRole)) {
+            JOptionPane.showMessageDialog(null, "Administrator role required.",
+                    "Access Denied", JOptionPane.ERROR_MESSAGE);
+            dispose();
+            return;
+        }
 
         initComponents();
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
@@ -726,10 +733,17 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             return;
         }
 
-        try (Connection conn = DatabaseConnection.connect();
-             Statement stmt = conn.createStatement()) {
-            int deleted = stmt.executeUpdate("DELETE FROM senior_citizens WHERE osca_id LIKE 'TEST-OSCA-%'");
-            stmt.executeUpdate("DELETE FROM pickup_history WHERE osca_id LIKE 'TEST-OSCA-%'");
+        try (Connection conn = DatabaseConnection.connect()) {
+            conn.setAutoCommit(false);
+            int deleted;
+            try (Statement stmt = conn.createStatement()) {
+                deleted = stmt.executeUpdate("DELETE FROM senior_citizens WHERE osca_id LIKE 'TEST-OSCA-%'");
+                stmt.executeUpdate("DELETE FROM pickup_history WHERE osca_id LIKE 'TEST-OSCA-%'");
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            }
 
             SecurityUtil.logAudit(currentUsername, currentRole, "CLEAR_TEST_DATA", "",
                     "Removed " + deleted + " TEST-OSCA-* demo records");

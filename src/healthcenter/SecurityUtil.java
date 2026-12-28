@@ -202,7 +202,7 @@ public class SecurityUtil {
 
     public static boolean verifyRecoveryCode(String inputCode, String storedHash) {
         String clean = normalizeRecoveryCode(inputCode);
-        if (clean.length() != 12 || storedHash == null || storedHash.isEmpty()) {
+        if (clean.length() != 12 || !isHashed(storedHash)) {
             return false;
         }
         return verifyPassword(clean, storedHash);

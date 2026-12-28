@@ -22,8 +22,8 @@ import javax.swing.JOptionPane;
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(LoginFrame.class.getName());
 
-    private int failedAttempts = 0;
-    private long lockoutUntilMillis = 0;
+    private static int failedAttempts = 0;
+    private static long lockoutUntilMillis = 0;
     /**
      * Creates new form LoginFrame
      */

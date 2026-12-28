@@ -29,6 +29,13 @@ import javax.swing.JTextArea;
 public class BackupExportUtil {
 
     public static void exportSeniorsToCSV(Component parent, String username, String role) {
+        
+        if (!"ADMIN".equalsIgnoreCase(role) && !"NURSE".equalsIgnoreCase(role)) {
+            JOptionPane.showMessageDialog(parent, "Nurse or Admin role required.",
+                    "Permission Denied", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        
         String[] scopeOptions = {
             "All Puroks",
             "Purok 1", "Purok 2", "Purok 3", "Purok 4",
@@ -114,6 +121,12 @@ public class BackupExportUtil {
     }
 
     public static void backupDatabaseToSQL(Component parent, String username, String role) {
+        if (!"ADMIN".equalsIgnoreCase(role) && !"NURSE".equalsIgnoreCase(role)) {
+            JOptionPane.showMessageDialog(parent, "Nurse or Admin role required.",
+                    "Permission Denied", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Save Full Database Backup (.sql)");
         chooser.setSelectedFile(new File("BrgyLabrador_DB_Backup_" + LocalDate.now() + ".sql"));
@@ -176,10 +189,12 @@ public class BackupExportUtil {
                             Object obj = rs.getObject(i);
                             if (obj == null) {
                                 values.append("NULL");
+                            } else if (obj instanceof Boolean) {
+                                values.append(((Boolean) obj) ? "1" : "0");
                             } else if (obj instanceof Number) {
                                 values.append(obj.toString());
                             } else {
-                                values.append(sqlEscape(obj.toString()));
+                                values.append(sqlEscape(rs.getString(i)));
                             }
                         }
                         writer.write("REPLACE INTO `" + table + "` (" + colList + ") VALUES (" + values + ");\n");

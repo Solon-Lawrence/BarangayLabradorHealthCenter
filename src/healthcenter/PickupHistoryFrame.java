@@ -166,8 +166,10 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
     private void btnPrintHistoryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintHistoryActionPerformed
         // TODO add your handling code here:
         try {
+            String safeHeader = ("Pickup History — " + fullName + " (" + oscaId + ")")
+                    .replace("'", "''").replace("{", "'{'").replace("}", "'}'");
             tblHistory.print(JTable.PrintMode.FIT_WIDTH,
-                    new MessageFormat("Pickup History — " + fullName + " (" + oscaId + ")"),
+                    new MessageFormat(safeHeader),
                     new MessageFormat("Generated " + LocalDate.now() + " | Page {0}"));
         } catch (PrinterException ex) {
             JOptionPane.showMessageDialog(this, "Print Error: " + ex.getMessage());
