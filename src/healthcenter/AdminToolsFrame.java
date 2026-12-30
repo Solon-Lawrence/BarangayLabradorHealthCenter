@@ -78,6 +78,7 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             }
         }
 
+        setupAuditDetailsPopup();
         loadAuditLogs("");
         loadStaffUsers();
         loadArchivedSeniors();
@@ -278,11 +279,12 @@ public class AdminToolsFrame extends javax.swing.JFrame {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jScrollPane2, javax.swing.GroupLayout.DEFAULT_SIZE, 239, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnResetPass, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnAddStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnDeleteStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnRegenCode, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(btnRegenCode, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(btnResetPass, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(btnAddStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(btnDeleteStaff, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addGap(20, 20, 20))
         );
 
@@ -426,8 +428,11 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         // TODO add your handling code here:
         regenerateAdminRecoveryCode();
     }//GEN-LAST:event_btnRegenCodeActionPerformed
+
     
     private void loadAuditLogs(String keyword) {
+        
+
         DefaultTableModel model = (DefaultTableModel) tblAudit.getModel();
         model.setRowCount(0);
         String sql = "SELECT log_time, username, role, action, target_osca_id, details FROM audit_logs "
@@ -455,6 +460,56 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Error loading audit logs: " + e.getMessage());
         }
+    }
+    
+    private void setupAuditDetailsPopup() {
+        tblAudit.setToolTipText("Click the Details column (or double-click any row) to view full details");
+        tblAudit.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (!javax.swing.SwingUtilities.isLeftMouseButton(e)) return;
+                int row = tblAudit.rowAtPoint(e.getPoint());
+                int col = tblAudit.columnAtPoint(e.getPoint());
+                if (row < 0) return;
+
+                // Opens on single-click in Details column (col 5) OR double-click anywhere on the row
+                if (col == 5 || e.getClickCount() == 2) {
+                    showAuditRowDetails(row);
+                }
+            }
+        });
+    }
+
+    private void showAuditRowDetails(int viewRow) {
+        int row = tblAudit.convertRowIndexToModel(viewRow);
+        DefaultTableModel model = (DefaultTableModel) tblAudit.getModel();
+
+        String time    = String.valueOf(model.getValueAt(row, 0));
+        String user    = String.valueOf(model.getValueAt(row, 1));
+        String role    = String.valueOf(model.getValueAt(row, 2));
+        String action  = String.valueOf(model.getValueAt(row, 3));
+        String oscaId  = String.valueOf(model.getValueAt(row, 4));
+        String details = String.valueOf(model.getValueAt(row, 5));
+
+        String content = "Timestamp : " + time + "\n"
+                + "User      : " + user + " (" + role + ")\n"
+                + "Action    : " + action + "\n"
+                + "OSCA ID   : " + (oscaId.isEmpty() || "null".equals(oscaId) ? "—" : oscaId) + "\n"
+                + "--------------------------------------------------\n"
+                + "FULL DETAILS:\n"
+                + details;
+
+        javax.swing.JTextArea area = new javax.swing.JTextArea(content, 9, 48);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setEditable(false);
+        area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 12));
+        area.setCaretPosition(0);
+
+        JOptionPane.showMessageDialog(this,
+                new javax.swing.JScrollPane(area),
+                "Audit Log Details — " + action,
+                JOptionPane.INFORMATION_MESSAGE);
     }
     
     private void loadStaffUsers() {
