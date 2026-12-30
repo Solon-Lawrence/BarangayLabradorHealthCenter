@@ -2466,6 +2466,8 @@ private static class PageResult {
         
         jLabel20.setText("OVERDUE & DUE (0 - 7 DAYS)");
         btnDelete.setText("ARCHIVE");
+        txtSlipPreview.setLineWrap(true);
+        txtSlipPreview.setWrapStyleWord(true);
         attachTableContextMenus();
     }
     
@@ -2503,7 +2505,8 @@ private static class PageResult {
         }
         setRecordButtonState(false);
     }
-
+    
+    
 
     private void attachTableContextMenus() {
         JPopupMenu seniorsPopup = new JPopupMenu();
