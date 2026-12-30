@@ -1787,14 +1787,23 @@ private static class PageResult {
 
         
     private void btnPrintSlipActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintSlipActionPerformed
-        if (tblNotices.getSelectedRow() < 0) {
+        int viewRow = tblNotices.getSelectedRow();
+        if (viewRow < 0) {
             JOptionPane.showMessageDialog(this,
                     "Please select a senior citizen from the table first.",
                     "No Senior Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
-            txtSlipPreview.print();
+            if (txtSlipPreview.print()) {
+                int row = tblNotices.convertRowIndexToModel(viewRow);
+                DefaultTableModel model = (DefaultTableModel) tblNotices.getModel();
+                String oscaId = getCellText(model, row, 0);
+                String fullName = getCellText(model, row, 1);
+                String rxDate = getCellText(model, row, 4);
+                SecurityUtil.logAudit(currentUsername, currentRole, "PRINT_SLIP", oscaId,
+                        "Printed reminder slip for " + fullName + " (Return Date: " + rxDate + ")");
+            }
         } catch (PrinterException e) {
             JOptionPane.showMessageDialog(this,
                     "Printing Error: " + e.getMessage(),
@@ -1803,7 +1812,7 @@ private static class PageResult {
     }//GEN-LAST:event_btnPrintSlipActionPerformed
 
     private void tblNoticesMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblNoticesMouseClicked
-int viewRow = tblNotices.getSelectedRow();
+        int viewRow = tblNotices.getSelectedRow();
         if (viewRow < 0) return;
 
         int row = tblNotices.convertRowIndexToModel(viewRow);
@@ -1817,19 +1826,28 @@ int viewRow = tblNotices.getSelectedRow();
         String status   = getCellText(model, row, 5);
         String contact  = noticeContactMap.getOrDefault(oscaId, "None on file");
 
-        String overdueBanner = status.startsWith("OVERDUE")
+        String issuedOn = java.time.LocalDateTime.now().format(
+                DateTimeFormatter.ofPattern("yyyy-MM-dd h:mm a", Locale.ENGLISH));
+
+        String headerBanner = status.startsWith("OVERDUE")
                 ? "*** MISSED PICKUP - BHW FOLLOW-UP ***\n"
                 + "Action: Call/visit family to check on\n"
                 + "patient & reschedule pickup date.\n"
                 + "--------------------------------------\n"
-                : "";
+                : "*** EARLY REFILL REMINDER NOTICE ***\n"
+                + "Return on or before the date below\n"
+                + "so your medicine does not run out.\n"
+                + "--------------------------------------\n";
 
         txtSlipPreview.setText(
                 "======================================\n" +
                 "   BARANGAY LABRADOR HEALTH CENTER    \n" +
                 "     PRESCRIPTION REMINDER SLIP       \n" +
                 "======================================\n" +
-                overdueBanner +
+                headerBanner +
+                "Date Issued  : " + issuedOn + "\n" +
+                "Issued By    : " + currentUsername + " (" + currentRole + ")\n" +
+                "--------------------------------------\n" +
                 "OSCA ID      : " + oscaId + "\n" +
                 "Senior Name  : " + fullName + "\n" +
                 "Purok        : " + purok + "\n" +
@@ -1848,6 +1866,7 @@ int viewRow = tblNotices.getSelectedRow();
                 "======================================"
         );
         txtSlipPreview.setCaretPosition(0);
+
         int clickedRow = tblNotices.rowAtPoint(evt.getPoint());
         int clickedCol = tblNotices.columnAtPoint(evt.getPoint());
         if (javax.swing.SwingUtilities.isLeftMouseButton(evt) && clickedRow == viewRow && clickedCol == 3) {
