@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JCheckBox;
 
 public class SecurityUtil {
 
@@ -105,13 +106,24 @@ public class SecurityUtil {
         JPasswordField txtNew = new JPasswordField(18);
         JPasswordField txtConfirm = new JPasswordField(18);
 
-        JPanel panel = new JPanel(new GridLayout(3, 2, 8, 8));
+        final char defaultEcho = txtCurrent.getEchoChar();
+        JCheckBox chkShowPass = new JCheckBox("Show Password");
+        chkShowPass.addActionListener(e -> {
+            char echo = chkShowPass.isSelected() ? (char) 0 : defaultEcho;
+            txtCurrent.setEchoChar(echo);
+            txtNew.setEchoChar(echo);
+            txtConfirm.setEchoChar(echo);
+        });
+
+        JPanel panel = new JPanel(new GridLayout(4, 2, 8, 8));
         panel.add(new JLabel("Current Password:"));
         panel.add(txtCurrent);
         panel.add(new JLabel("New Password (min 6 chars):"));
         panel.add(txtNew);
         panel.add(new JLabel("Confirm New Password:"));
         panel.add(txtConfirm);
+        panel.add(new JLabel(""));
+        panel.add(chkShowPass);
 
         int res = JOptionPane.showConfirmDialog(parent, panel,
                 "Change Password (" + username + ")",

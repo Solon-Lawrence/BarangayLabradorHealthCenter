@@ -21,6 +21,9 @@ import javax.swing.JPasswordField;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
+import java.awt.BorderLayout;
+import javax.swing.JCheckBox;
+
 
 /**
  *
@@ -559,15 +562,21 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         JTextField txtUser = new JTextField(16);
         JTextField txtName = new JTextField(16);
         JPasswordField txtPass = new JPasswordField(16);
+        final char defaultEcho = txtPass.getEchoChar();
+        JCheckBox chkShowPass = new JCheckBox("Show Password");
+        chkShowPass.addActionListener(e ->
+                txtPass.setEchoChar(chkShowPass.isSelected() ? (char) 0 : defaultEcho));
         JComboBox<String> cbRole = new JComboBox<>(new String[]{"ADMIN", "NURSE", "BHW"});
 
-        JPanel form = new JPanel(new GridLayout(4, 2, 8, 8));
+        JPanel form = new JPanel(new GridLayout(5, 2, 8, 8));
         form.add(new JLabel("Username:"));
         form.add(txtUser);
         form.add(new JLabel("Full Name:"));
         form.add(txtName);
         form.add(new JLabel("Password (min 6 chars):"));
         form.add(txtPass);
+        form.add(new JLabel(""));
+        form.add(chkShowPass);
         form.add(new JLabel("Role:"));
         form.add(cbRole);
 
@@ -627,14 +636,24 @@ public class AdminToolsFrame extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Please select a staff member first.");
             return;
         }
-        
+
         int id = Integer.parseInt(tblStaff.getValueAt(row, 0).toString());
         String uname = tblStaff.getValueAt(row, 1).toString();
         String targetRole = tblStaff.getValueAt(row, 3).toString();
-        
-        JPasswordField txtNewPass = new JPasswordField(16);
-        int res = JOptionPane.showConfirmDialog(this, txtNewPass,
-                "Enter New Password for '" + uname + "' (min 6 chars):",
+
+        JPasswordField txtNewPass = new JPasswordField(18);
+        final char defaultEcho = txtNewPass.getEchoChar();
+        JCheckBox chkShowPass = new JCheckBox("Show Password");
+        chkShowPass.addActionListener(e ->
+                txtNewPass.setEchoChar(chkShowPass.isSelected() ? (char) 0 : defaultEcho));
+
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
+        panel.add(new JLabel("Enter New Password for '" + uname + "' (min 6 chars):"), BorderLayout.NORTH);
+        panel.add(txtNewPass, BorderLayout.CENTER);
+        panel.add(chkShowPass, BorderLayout.SOUTH);
+
+        int res = JOptionPane.showConfirmDialog(this, panel,
+                "Reset Staff Password",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (res != JOptionPane.OK_OPTION) {
             return;
