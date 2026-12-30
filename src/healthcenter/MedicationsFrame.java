@@ -426,6 +426,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
                     + (supplyDays != null ? ", " + supplyDays + "d supply" : "") + ")");
             reloadAssignedTable();
             clearForm();
+            if (onDataChanged != null) onDataChanged.run();
         } catch (SQLException ex) {
             if (ex.getErrorCode() == 1062) {
                 JOptionPane.showMessageDialog(this,
@@ -500,7 +501,6 @@ public class MedicationsFrame extends javax.swing.JFrame {
             MedicineDAO.removeSeniorMedication(selectedMedRowId, seniorId);
             SecurityUtil.logAudit(currentUsername, currentRole, "REMOVE_SENIOR_MED", oscaId,
                     "Removed " + medLabel + " from " + seniorName);
-            reloadAssignedTable();
             reloadAssignedTable();
             clearForm();
             if (onDataChanged != null) onDataChanged.run();

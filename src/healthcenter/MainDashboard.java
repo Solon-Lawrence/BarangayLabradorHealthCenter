@@ -1891,58 +1891,6 @@ private static class PageResult {
             int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
             openMedicationsForSenior(sid, oscaId, fullName);
         }
-        int row = tblNotices.convertRowIndexToModel(viewRow);
-        DefaultTableModel model = (DefaultTableModel) tblNotices.getModel();
-
-        String oscaId   = getCellText(model, row, 0);
-        String fullName = getCellText(model, row, 1);
-        String purok    = getCellText(model, row, 2);
-        String meds     = getCellText(model, row, 3);
-        String rxDate   = getCellText(model, row, 4);
-        String status   = getCellText(model, row, 5);
-        String contact  = noticeContactMap.getOrDefault(oscaId, "None on file");
-
-        String issuedOn = java.time.LocalDateTime.now().format(
-                DateTimeFormatter.ofPattern("yyyy-MM-dd h:mm a", Locale.ENGLISH));
-
-        String headerBanner = status.startsWith("OVERDUE")
-                ? "*** MISSED PICKUP - BHW FOLLOW-UP ***\n"
-                + "Action: Call/visit family to check on\n"
-                + "patient & reschedule pickup date.\n"
-                + "--------------------------------------\n"
-                : "*** EARLY REFILL REMINDER NOTICE ***\n"
-                + "Return on or before the date below\n"
-                + "so your medicine does not run out.\n"
-                + "--------------------------------------\n";
-
-        txtSlipPreview.setText(
-                "======================================\n" +
-                "   BARANGAY LABRADOR HEALTH CENTER    \n" +
-                "     PRESCRIPTION REMINDER SLIP       \n" +
-                "======================================\n" +
-                headerBanner +
-                "Date Issued  : " + issuedOn + "\n" +
-                "Issued By    : " + currentUsername + " (" + currentRole + ")\n" +
-                "--------------------------------------\n" +
-                "OSCA ID      : " + oscaId + "\n" +
-                "Senior Name  : " + fullName + "\n" +
-                "Purok        : " + purok + "\n" +
-                "Contact No.  : " + contact + "\n" +
-                "Medicines    : " + (meds.isEmpty() ? "N/A" : meds) + "\n" +
-                "Return Date  : " + rxDate + "\n" +
-                "Status       : " + status + "\n" +
-                "Doctor Visit : " + cachedNextDoctorVisit + "\n" +
-                "--------------------------------------\n" +
-                "PATIENT REMINDERS:\n" +
-                "1. Bring your OSCA ID & Senior Booklet\n" +
-                "   when getting your prescription.\n" +
-                "2. MISSED A DOSE? Do NOT double your\n" +
-                "   medicine. Inform the Health Center\n" +
-                "   doctor or nurse for safe guidance.\n" +
-                "3. Notice only; not an appointment.\n" +
-                "======================================"
-        );
-        txtSlipPreview.setCaretPosition(0);
     }//GEN-LAST:event_tblNoticesMouseClicked
 
     private void btnPrintSummaryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintSummaryActionPerformed
