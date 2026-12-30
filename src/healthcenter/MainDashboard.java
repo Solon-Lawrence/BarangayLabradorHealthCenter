@@ -70,6 +70,7 @@ public class MainDashboard extends javax.swing.JFrame {
     private int overdueNoticeCount = 0;
     private int dueTodayNoticeCount = 0;
     private int upcomingNoticeCount = 0;
+    private String cachedNextDoctorVisit = "Not yet scheduled";
     private final String currentUsername;
     private final String currentFullName;
     private final String currentRole;
@@ -1260,16 +1261,22 @@ if (!isAdmin()) {
                     String doc = (String) next[2];
                     String dateStr = d.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH));
                     String timeStr = t.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH));
+                    cachedNextDoctorVisit = dateStr + " " + timeStr + " (" + doc + ")";
                     lblNextDoctorVisit.setText("  Next doctor visit: " + dateStr + " - " + timeStr + " (" + doc + ")");
                     lblNextDoctorVisit.setBackground(new Color(220, 238, 255));
                     lblNextDoctorVisit.setForeground(new Color(26, 82, 148));
                 } else {
+                    cachedNextDoctorVisit = "Not yet scheduled";
                     lblNextDoctorVisit.setText("  Next doctor visit: No upcoming doctor visit scheduled.");
                     lblNextDoctorVisit.setBackground(new Color(255, 243, 205));
                     lblNextDoctorVisit.setForeground(new Color(160, 95, 0));
                 }
                 lblNextDoctorVisit.setOpaque(true);
+                if (tblNotices.getSelectedRow() >= 0) {
+                    updateSlipPreviewForSelectedNotice();
+                }
             } catch (Exception ignored) {
+                cachedNextDoctorVisit = "Unavailable";
                 lblNextDoctorVisit.setText("  Next doctor visit: Unavailable.");
             }
         }
@@ -1810,8 +1817,8 @@ private static class PageResult {
                     "Print Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnPrintSlipActionPerformed
-
-    private void tblNoticesMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblNoticesMouseClicked
+    
+        private void updateSlipPreviewForSelectedNotice() {
         int viewRow = tblNotices.getSelectedRow();
         if (viewRow < 0) return;
 
@@ -1855,6 +1862,7 @@ private static class PageResult {
                 "Medicines    : " + (meds.isEmpty() ? "N/A" : meds) + "\n" +
                 "Return Date  : " + rxDate + "\n" +
                 "Status       : " + status + "\n" +
+                "Doctor Visit : " + cachedNextDoctorVisit + "\n" +
                 "--------------------------------------\n" +
                 "PATIENT REMINDERS:\n" +
                 "1. Bring your OSCA ID & Senior Booklet\n" +
@@ -1866,13 +1874,75 @@ private static class PageResult {
                 "======================================"
         );
         txtSlipPreview.setCaretPosition(0);
+    }
+    
+    private void tblNoticesMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblNoticesMouseClicked
+        int viewRow = tblNotices.getSelectedRow();
+        if (viewRow < 0) return;
+        updateSlipPreviewForSelectedNotice();
 
         int clickedRow = tblNotices.rowAtPoint(evt.getPoint());
         int clickedCol = tblNotices.columnAtPoint(evt.getPoint());
         if (javax.swing.SwingUtilities.isLeftMouseButton(evt) && clickedRow == viewRow && clickedCol == 3) {
+            int row = tblNotices.convertRowIndexToModel(viewRow);
+            DefaultTableModel model = (DefaultTableModel) tblNotices.getModel();
+            String oscaId = getCellText(model, row, 0);
+            String fullName = getCellText(model, row, 1);
             int sid = noticeSeniorIdMap.getOrDefault(oscaId, -1);
             openMedicationsForSenior(sid, oscaId, fullName);
         }
+        int row = tblNotices.convertRowIndexToModel(viewRow);
+        DefaultTableModel model = (DefaultTableModel) tblNotices.getModel();
+
+        String oscaId   = getCellText(model, row, 0);
+        String fullName = getCellText(model, row, 1);
+        String purok    = getCellText(model, row, 2);
+        String meds     = getCellText(model, row, 3);
+        String rxDate   = getCellText(model, row, 4);
+        String status   = getCellText(model, row, 5);
+        String contact  = noticeContactMap.getOrDefault(oscaId, "None on file");
+
+        String issuedOn = java.time.LocalDateTime.now().format(
+                DateTimeFormatter.ofPattern("yyyy-MM-dd h:mm a", Locale.ENGLISH));
+
+        String headerBanner = status.startsWith("OVERDUE")
+                ? "*** MISSED PICKUP - BHW FOLLOW-UP ***\n"
+                + "Action: Call/visit family to check on\n"
+                + "patient & reschedule pickup date.\n"
+                + "--------------------------------------\n"
+                : "*** EARLY REFILL REMINDER NOTICE ***\n"
+                + "Return on or before the date below\n"
+                + "so your medicine does not run out.\n"
+                + "--------------------------------------\n";
+
+        txtSlipPreview.setText(
+                "======================================\n" +
+                "   BARANGAY LABRADOR HEALTH CENTER    \n" +
+                "     PRESCRIPTION REMINDER SLIP       \n" +
+                "======================================\n" +
+                headerBanner +
+                "Date Issued  : " + issuedOn + "\n" +
+                "Issued By    : " + currentUsername + " (" + currentRole + ")\n" +
+                "--------------------------------------\n" +
+                "OSCA ID      : " + oscaId + "\n" +
+                "Senior Name  : " + fullName + "\n" +
+                "Purok        : " + purok + "\n" +
+                "Contact No.  : " + contact + "\n" +
+                "Medicines    : " + (meds.isEmpty() ? "N/A" : meds) + "\n" +
+                "Return Date  : " + rxDate + "\n" +
+                "Status       : " + status + "\n" +
+                "Doctor Visit : " + cachedNextDoctorVisit + "\n" +
+                "--------------------------------------\n" +
+                "PATIENT REMINDERS:\n" +
+                "1. Bring your OSCA ID & Senior Booklet\n" +
+                "   when getting your prescription.\n" +
+                "2. MISSED A DOSE? Do NOT double your\n" +
+                "   medicine. Inform the Health Center\n" +
+                "   doctor or nurse for safe guidance.\n" +
+                "3. Notice only; not an appointment.\n" +
+                "======================================"
+        );
+        txtSlipPreview.setCaretPosition(0);
     }//GEN-LAST:event_tblNoticesMouseClicked
 
     private void btnPrintSummaryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrintSummaryActionPerformed
@@ -2091,11 +2161,19 @@ private static class PageResult {
           "Custom Date...",
           "Cancel"
       };
+      int defaultIdx = 2; // 30d Supply
+      if (shortestSupply != null) {
+          if (shortestSupply == 7) defaultIdx = 0;
+          else if (shortestSupply == 15) defaultIdx = 1;
+          else if (shortestSupply == 30) defaultIdx = 2;
+          else if (shortestSupply == 60) defaultIdx = 3;
+          else defaultIdx = 4; // Custom Date
+      }
       int choice = JOptionPane.showOptionDialog(this,
               "Mark prescription as PICKED UP for:\n" + fullName + " (" + oscaId + ")" + lateNote + supplyHint
               + "\n\nSelect supply given (return date is automatically scheduled early from " + LocalDate.now() + "):",
               "Confirm Prescription Pickup (Early Refill)",
-              JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[2]);
+              JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[defaultIdx]);
 
       if (choice == 5 || choice == JOptionPane.CLOSED_OPTION) {
           return;
@@ -2237,6 +2315,10 @@ private static class PageResult {
                     title + "\n\nSenior: " + fullName + givenLine + "\nNew Return Date: " + newDateIso,
                     "Updated", JOptionPane.INFORMATION_MESSAGE);
 
+            if (selectedSeniorId > 0
+                    && (selectedSeniorId == seniorId || oscaId.equals(txtOscaId.getText().trim()))) {
+                txtNextDate.setText(newDateIso);
+            }
             loadNoticesData();
             loadSeniorsData(txtSearch.getText().trim());
 
@@ -2416,6 +2498,9 @@ private static class PageResult {
         btnRx15.setToolTipText("15-day supply minus 7-day buffer = return in 8 days");
         btnRx30.setText("30d");
         btnRx30.setToolTipText("30-day supply (e.g., Losartan) minus 7-day buffer = return in 23 days");
+        jLabel13.setText("Next Prescription Date (early-refill presets):");
+        
+        // 3. Make Next Prescription Date read-only
         
         // 3. Make Next Prescription Date read-only (must use Calendar Picker or Preset Buttons)
         txtNextDate.setEditable(false);
@@ -2468,6 +2553,8 @@ private static class PageResult {
         btnDelete.setText("ARCHIVE");
         txtSlipPreview.setLineWrap(true);
         txtSlipPreview.setWrapStyleWord(true);
+        txtReportSummary.setLineWrap(true);
+        txtReportSummary.setWrapStyleWord(true);
         attachTableContextMenus();
     }
     
@@ -2695,6 +2782,12 @@ private static class PageResult {
                             return c;
                         }
                     });
+
+                        tblNotices.getSelectionModel().addListSelectionListener(e -> {
+                            if (!e.getValueIsAdjusting()) {
+                                updateSlipPreviewForSelectedNotice();
+                            }
+                        });
 
                         tblNotices.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
                                     @Override

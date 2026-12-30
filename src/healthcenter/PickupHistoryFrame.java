@@ -206,8 +206,9 @@ public class PickupHistoryFrame extends javax.swing.JFrame {
                 Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setHorizontalAlignment((column <= 3) ? SwingConstants.CENTER : SwingConstants.LEFT);
                 setFont(new Font("Segoe UI", Font.PLAIN, 13));
-                setToolTipText((column == 4 && value != null && !"—".equals(value.toString()))
-                        ? value.toString() : null);
+                String text = (value == null) ? "" : value.toString().trim();
+                setToolTipText(((column == 4 || column == 6) && !text.isEmpty() && !"—".equals(text))
+                        ? text : null);
 
                 if (!isSelected) {
                     c.setBackground((row % 2 == 0) ? Color.WHITE : new Color(245, 248, 252));

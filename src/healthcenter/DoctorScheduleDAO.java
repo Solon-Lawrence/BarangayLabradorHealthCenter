@@ -16,10 +16,10 @@ public class DoctorScheduleDAO {
      * SCHEDULED visit with visit_date >= CURDATE(), or null if none exists.
      */
     public static Object[] getNextVisit() {
-                String sql = "SELECT visit_date, start_time, doctor_name "
+        String sql = "SELECT visit_date, start_time, doctor_name "
                 + "FROM doctor_schedule "
                 + "WHERE status = 'SCHEDULED' "
-                + "AND (visit_date > CURDATE() OR (visit_date = CURDATE() AND start_time >= CURTIME())) "
+                + "AND (visit_date > CURDATE() OR (visit_date = CURDATE() AND COALESCE(end_time, start_time) >= CURTIME())) "
                 + "ORDER BY visit_date ASC, start_time ASC "
                 + "LIMIT 1";
 

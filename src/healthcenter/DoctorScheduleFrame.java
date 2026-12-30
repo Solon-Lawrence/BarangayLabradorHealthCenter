@@ -521,6 +521,12 @@ public class DoctorScheduleFrame extends javax.swing.JFrame {
                     "No Visit Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        if (!"SCHEDULED".equalsIgnoreCase(selectedStatus)) {
+            JOptionPane.showMessageDialog(this,
+                    "Only SCHEDULED visits can be updated.",
+                    "Cannot Update Visit", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         ValidatedInput input = validateForm();
         if (input == null) {
             return;
@@ -547,6 +553,13 @@ public class DoctorScheduleFrame extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this,
                     "Only SCHEDULED visits can be marked as ARRIVED.",
                     "Invalid Status", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedEntry.visitDate.isAfter(LocalDate.now())) {
+            JOptionPane.showMessageDialog(this,
+                    "Cannot mark a future visit (" + selectedEntry.visitDate.format(ISO_DATE_FMT) + ") as ARRIVED yet.\n"
+                    + "You can mark arrival on or after the scheduled visit date.",
+                    "Future Visit Date", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -848,7 +861,7 @@ public class DoctorScheduleFrame extends javax.swing.JFrame {
         cbScheduleFilter.setEnabled(!busy);
 
         btnSave.setEnabled(editableRole && !rowSelected);
-        btnUpdate.setEnabled(editableRole && rowSelected);
+        btnUpdate.setEnabled(editableRole && isScheduled);
         btnMarkArrived.setEnabled(editableRole && isScheduled);
         btnCancelVisit.setEnabled(editableRole && isNotCancelled);
         btnClear.setEnabled(editableRole);
@@ -872,15 +885,17 @@ public class DoctorScheduleFrame extends javax.swing.JFrame {
             btnPickDate.setToolTipText(tip);
         } else {
             btnSave.setToolTipText(rowSelected ? "Click CLEAR to schedule a new visit" : null);
-            btnUpdate.setToolTipText(rowSelected ? null : "Select a visit row to update");
+            btnUpdate.setToolTipText(isScheduled ? null : "Select a SCHEDULED visit row to update");
             btnMarkArrived.setToolTipText(isScheduled ? null : "Select a SCHEDULED visit to mark arrived");
             btnCancelVisit.setToolTipText(isNotCancelled ? null : "Select a non-cancelled visit to cancel");
             btnClear.setToolTipText(null);
             btnPickDate.setToolTipText(null);
         }
-        btnCopyNotice.setToolTipText(isScheduled
-                ? "Copy announcement message & senior mobile numbers"
-                : "Select a SCHEDULED visit to copy announcement");
+        btnCopyNotice.setToolTipText(!canEdit()
+                ? "Nurse or Admin role required"
+                : (isScheduled
+                        ? "Copy announcement message & senior mobile numbers"
+                        : "Select a SCHEDULED visit to copy announcement"));
     }
     
     private void applyButtonVisual(JButton btn, Color activeBg) {
@@ -1105,17 +1120,20 @@ public class DoctorScheduleFrame extends javax.swing.JFrame {
             @Override
             protected LoadResult doInBackground() throws SQLException {
                 String whereClause;
+                String orderClause;
                 if ("Upcoming".equalsIgnoreCase(filter)) {
                     whereClause = "WHERE visit_date >= CURDATE() ";
+                    orderClause = "ORDER BY visit_date ASC, start_time ASC";
                 } else if ("Past".equalsIgnoreCase(filter)) {
                     whereClause = "WHERE visit_date < CURDATE() ";
+                    orderClause = "ORDER BY visit_date DESC, start_time DESC";
                 } else {
                     whereClause = "";
+                    orderClause = "ORDER BY visit_date DESC, start_time DESC";
                 }
 
                 String sql = "SELECT id, doctor_name, visit_date, start_time, end_time, status, arrived_at, notes "
-                           + "FROM doctor_schedule " + whereClause
-                           + "ORDER BY visit_date DESC, start_time DESC";
+                           + "FROM doctor_schedule " + whereClause + orderClause;
 
                 List<ScheduleEntry> entries = new ArrayList<>();
                 try (Connection conn = DatabaseConnection.connect();

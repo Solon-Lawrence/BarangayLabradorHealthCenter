@@ -239,12 +239,14 @@ public class ForgotPasswordFrame extends javax.swing.JFrame {
      */
     
     private void wireEvents() {
+        final char defaultEcho = txtNewPass.getEchoChar();
         chkShowPass.addActionListener(e -> {
-            char echo = chkShowPass.isSelected() ? (char) 0 : '*';
+            char echo = chkShowPass.isSelected() ? (char) 0 : defaultEcho;
             txtNewPass.setEchoChar(echo);
             txtConfirmPass.setEchoChar(echo);
         });
 
+        txtConfirmPass.addActionListener(e -> performPasswordRecovery());
         btnResetPass.addActionListener(e -> performPasswordRecovery());
         btnCancel.addActionListener(e -> dispose());
 

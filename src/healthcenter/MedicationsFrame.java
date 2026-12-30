@@ -131,6 +131,10 @@ public class MedicationsFrame extends javax.swing.JFrame {
         cbUnit.setModel(new DefaultComboBoxModel<>(UNIT_OPTIONS));
         spQty.setModel(new SpinnerNumberModel(30, 0, 999, 1));
         spSupplyDays.setModel(new SpinnerNumberModel(30, 0, 180, 1));
+        btnApplyEarlyRefill.setText("SET EARLY REFILL DATE");
+        lblSupplyDays.setMinimumSize(null);
+        lblSupplyDays.setPreferredSize(null);
+        lblSupplyDays.setMaximumSize(null);
 
         tableModel = new DefaultTableModel(
                 new String[]{"Medicine", "How to take", "Qty", "Unit", "Supply"}, 0) {
@@ -257,7 +261,7 @@ public class MedicationsFrame extends javax.swing.JFrame {
         btnRemove.setToolTipText(tip);
         btnNewMedicine.setToolTipText(tip);
         btnApplyEarlyRefill.setToolTipText(canEdit
-                ? "Sets Next Prescription Date to (shortest supply minus 7 days) from today"
+                ? "Sets Next Prescription Date from shortest saved supply (15d+: 7d early, 8-14d: 3d early, 4-7d: 2d early, 2-3d: 1d early)"
                 : tip);
     }
 
@@ -277,7 +281,8 @@ public class MedicationsFrame extends javax.swing.JFrame {
             int buffer = MedicineDAO.getEarlyBufferDays(days);
             int earlyDays = MedicineDAO.calculateEarlyPickupDays(days);
             LocalDate pickupDate = MedicineDAO.calculateEarlyRefillDate(LocalDate.now(), days);
-            String bufferLabel = (buffer == 7) ? "1 wk early" : (buffer + "d early");
+            String bufferLabel = (buffer == 7) ? "1 wk early"
+                    : (buffer == 0) ? "next day" : (buffer + "d early");
             lblEarlyRefillHint.setText(days + "d supply -> Pickup in " + earlyDays
                     + "d (" + pickupDate + ") — " + bufferLabel);
             lblEarlyRefillHint.setForeground(COLOR_GREEN);
@@ -464,9 +469,11 @@ public class MedicationsFrame extends javax.swing.JFrame {
         try {
             MedicineDAO.updateSeniorMedication(selectedMedRowId, seniorId, med.id, howToTake, qty, unit, supplyDays);
             SecurityUtil.logAudit(currentUsername, currentRole, "UPDATE_SENIOR_MED", oscaId,
-                    "Updated " + med.getDisplayLabel() + " (Qty: " + (qty == null ? "blank" : qty + " " + unit) + ")");
+                    "Updated " + med.getDisplayLabel() + " (Qty: " + (qty == null ? "blank" : qty + " " + unit)
+                    + (supplyDays != null ? ", " + supplyDays + "d supply" : "") + ")");
             reloadAssignedTable();
             clearForm();
+            if (onDataChanged != null) onDataChanged.run();
         } catch (SQLException ex) {
             if (ex.getErrorCode() == 1062) {
                 JOptionPane.showMessageDialog(this,
@@ -494,7 +501,9 @@ public class MedicationsFrame extends javax.swing.JFrame {
             SecurityUtil.logAudit(currentUsername, currentRole, "REMOVE_SENIOR_MED", oscaId,
                     "Removed " + medLabel + " from " + seniorName);
             reloadAssignedTable();
+            reloadAssignedTable();
             clearForm();
+            if (onDataChanged != null) onDataChanged.run();
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Error removing medicine: " + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
@@ -557,6 +566,27 @@ public class MedicationsFrame extends javax.swing.JFrame {
 
     private void handleApplyEarlyRefillDate() {
         if (!isNurseOrAdmin()) return;
+        boolean hasUnsavedForm = false;
+        if (selectedMedRowId < 0 && !getSelectedMedicineText().isEmpty()) {
+            hasUnsavedForm = true;
+        } else if (selectedMedRowId >= 0) {
+            int row = tblAssigned.getSelectedRow();
+            if (row >= 0 && row < assignedList.size()) {
+                try { spSupplyDays.commitEdit(); } catch (java.text.ParseException ignored) {}
+                int formDays = (Integer) spSupplyDays.getValue();
+                int savedDays = (assignedList.get(row).supplyDays == null) ? 0 : assignedList.get(row).supplyDays;
+                if (formDays != savedDays) {
+                    hasUnsavedForm = true;
+                }
+            }
+        }
+        if (hasUnsavedForm) {
+            JOptionPane.showMessageDialog(this,
+                    "You have unsaved medicine/supply changes in the form.\n"
+                    + "Please click ADD or UPDATE first before setting the Early Refill Date.",
+                    "Save Medicine First", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Integer shortestDays = MedicineDAO.getShortestSupplyDays(seniorId);
         int supplyDays = (shortestDays != null) ? shortestDays : 30;
         int bufferDays = MedicineDAO.getEarlyBufferDays(supplyDays);
@@ -582,9 +612,12 @@ public class MedicationsFrame extends javax.swing.JFrame {
 
             SecurityUtil.logAudit(currentUsername, currentRole, "SET_EARLY_REFILL", oscaId,
                     "Set early refill date to " + newDate + " (" + supplyDays + "d supply - " + bufferDays + "d buffer)");
-            String earlyText = (bufferDays == 7) ? "1 week" : (bufferDays + " day(s)");
+            if (onDataChanged != null) onDataChanged.run();
+            String earlyText = (bufferDays == 7) ? "1 week before medicine runs out"
+                    : (bufferDays == 0) ? "next day"
+                    : (bufferDays + " day(s) before medicine runs out");
             JOptionPane.showMessageDialog(this,
-                    "Next Prescription Date set to " + newDate + " (" + earlyText + " before medicine runs out).",
+                    "Next Prescription Date set to " + newDate + " (" + earlyText + ").",
                     "Refill Date Updated", JOptionPane.INFORMATION_MESSAGE);
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Error updating date: " + ex.getMessage(),

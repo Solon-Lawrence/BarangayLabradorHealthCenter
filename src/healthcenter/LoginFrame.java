@@ -24,11 +24,13 @@ import javax.swing.JOptionPane;
 
     private static int failedAttempts = 0;
     private static long lockoutUntilMillis = 0;
+    private char defaultPasswordEcho;
     /**
      * Creates new form LoginFrame
      */
     public LoginFrame() {
         initComponents();
+        defaultPasswordEcho = txtPassword.getEchoChar();
         DatabaseConnection.initializeDatabase();
         setSize(480, 550);
         setResizable(false);
@@ -262,6 +264,9 @@ import javax.swing.JOptionPane;
 
     private void txtUsernameKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtUsernameKeyPressed
         // TODO add your handling code here:
+                if (evt.getKeyCode() == KeyEvent.VK_ENTER) {
+            txtPassword.requestFocus();
+        }
     }//GEN-LAST:event_txtUsernameKeyPressed
 
     private void btnLoginActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLoginActionPerformed
@@ -273,8 +278,9 @@ import javax.swing.JOptionPane;
         if (chkShowPass.isSelected()) {
             txtPassword.setEchoChar((char) 0);
         } else {
-            txtPassword.setEchoChar('*');
+            txtPassword.setEchoChar(defaultPasswordEcho);
         }
+        
     }//GEN-LAST:event_chkShowPassActionPerformed
 
     private void txtPasswordKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtPasswordKeyPressed

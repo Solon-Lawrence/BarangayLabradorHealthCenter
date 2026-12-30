@@ -138,8 +138,6 @@ public class DatabaseConnection {
             stmt.executeUpdate(createDoctorScheduleSQL);
             stmt.executeUpdate(createMedicinesSQL);
             stmt.executeUpdate(createSeniorMedsSQL);
-            stmt.executeUpdate(createMedicinesSQL);
-            stmt.executeUpdate(createSeniorMedsSQL);
             stmt.executeUpdate(createDispenseLogSQL);
             ensureColumn(stmt, "ALTER TABLE senior_medications ADD COLUMN supply_days INT NULL");
 

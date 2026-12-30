@@ -58,9 +58,12 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         }
 
         initComponents();
+        getContentPane().removeAll();
+        getContentPane().setLayout(new BorderLayout());
+        getContentPane().add(tabAdmin, BorderLayout.CENTER);
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Admin & Security Center — Barangay Labrador Health Center");
-        setSize(940, 580);
+        setSize(990, 480);
         setLocationRelativeTo(null);
 
         if (initialTabIndex >= 0 && initialTabIndex < tabAdmin.getTabCount()) {
@@ -82,6 +85,7 @@ public class AdminToolsFrame extends javax.swing.JFrame {
         }
 
         setupAuditDetailsPopup();
+        txtAuditFilter.addActionListener(e -> loadAuditLogs(txtAuditFilter.getText().trim()));
         loadAuditLogs("");
         loadStaffUsers();
         loadArchivedSeniors();
@@ -626,7 +630,14 @@ public class AdminToolsFrame extends javax.swing.JFrame {
                 SecurityUtil.showRecoveryCodeOnceDialog(this, u, plainCode);
             }
         } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Error creating staff: " + e.getMessage());
+            if (e.getErrorCode() == 1062) {
+                JOptionPane.showMessageDialog(this,
+                        "Username '" + u + "' already exists. Please choose a different username.",
+                        "Duplicate Username", JOptionPane.WARNING_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Error creating staff: " + e.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
     

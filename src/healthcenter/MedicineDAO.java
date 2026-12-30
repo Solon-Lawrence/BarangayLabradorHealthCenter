@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -94,7 +95,8 @@ public class MedicineDAO {
         if (supplyDays >= 15) return EARLY_REFILL_BUFFER_DAYS; // 7 days (1 week early)
         if (supplyDays >= 8)  return 3;                        // 8–14d supply -> 3 days early
         if (supplyDays >= 4)  return 2;                        // 4–7d supply (1 wk) -> 2 days early
-        return 1;                                              // 1–3d supply -> 1 day early
+        if (supplyDays >= 2)  return 1;                        // 2–3d supply -> 1 day early
+        return 0;  
     }
 
     public static int calculateEarlyPickupDays(int supplyDays) {
@@ -602,7 +604,13 @@ public class MedicineDAO {
         JScrollPane scroll = new JScrollPane(grid);
         scroll.setPreferredSize(new Dimension(430, Math.min(260, 55 + meds.size() * 34)));
 
-        int res = JOptionPane.showConfirmDialog(parent, scroll,
+        JPanel wrapper = new JPanel(new BorderLayout(0, 8));
+        JLabel lblNote = new JLabel("Verify actual quantities handed to patient (adjust if partial supply; 0 = skipped):");
+        lblNote.setFont(new Font("Segoe UI", Font.ITALIC, 12));
+        wrapper.add(lblNote, BorderLayout.NORTH);
+        wrapper.add(scroll, BorderLayout.CENTER);
+
+        int res = JOptionPane.showConfirmDialog(parent, wrapper,
                 "Confirm Quantities Dispensed — " + fullName,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (res != JOptionPane.OK_OPTION) {
@@ -621,14 +629,22 @@ public class MedicineDAO {
                 return null;
             }
             int qty = ((Number) sp.getValue()).intValue();
-            if (qty > 0) {
+                        if (qty > 0) {
                 SeniorMedication m = meds.get(i);
                 given.add(new DispensedItem(m.medicineId, m.medicineLabel, qty, m.unit));
             }
         }
+        if (given.isEmpty()) {
+            JOptionPane.showMessageDialog(parent,
+                    "All quantities are set to 0 (nothing dispensed).\n"
+                    + "Enter at least 1 dispensed medicine, or cancel and use RESCHEDULE instead.",
+                    "Nothing Dispensed", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
         return given;
     }
-
+            
+            
     /** Saves dispensed medicine quantities inside an active transaction. */
     public static void saveDispenseLog(Connection conn, int pickupId, int seniorId,
                                        List<DispensedItem> items) throws SQLException {
