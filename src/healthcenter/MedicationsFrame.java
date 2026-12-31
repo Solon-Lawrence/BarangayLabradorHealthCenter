@@ -52,7 +52,10 @@ public class MedicationsFrame extends javax.swing.JFrame {
         "As prescribed by doctor"
     };
 
-    private static final String[] UNIT_OPTIONS = {"tablets", "capsules", "ml", "sachets", "pcs"};
+    private static final String[] UNIT_OPTIONS = {
+        "tablets", "capsules", "sachets", "bottles", "drops",
+        "tubes", "inhalers", "nebules", "ml", "pcs"
+    };
 
     private int seniorId;
     private String oscaId;
@@ -515,7 +518,10 @@ public class MedicationsFrame extends javax.swing.JFrame {
 
         JTextField txtName = new JTextField(18);
         JTextField txtStrength = new JTextField(18);
-        JComboBox<String> cbForm = new JComboBox<>(new String[]{"Tablet", "Capsule", "Syrup / Liquid", "Sachet", "Drops / Other"});
+        JComboBox<String> cbForm = new JComboBox<>(new String[]{
+            "Tablet", "Capsule", "Syrup / Liquid", "Sachet", "Drops",
+            "Cream / Ointment", "Inhaler", "Nebule", "Other"
+        });
         JComboBox<String> cbDefUnit = new JComboBox<>(UNIT_OPTIONS);
 
         JPanel panel = new JPanel(new GridLayout(4, 2, 8, 8));
