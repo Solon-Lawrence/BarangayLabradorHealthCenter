@@ -365,10 +365,67 @@ public class BackupExportUtil {
         }
     }
 
+        public static void copySummaryReport(Component parent, String reportText,
+            String username, String role) {
+        if (reportText == null || reportText.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(parent,
+                    "No summary report content available to copy.",
+                    "Nothing to Copy", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(reportText), null);
+        SecurityUtil.logAudit(username, role, "COPY_REPORT", "",
+                "Copied health center summary report to clipboard");
+        JOptionPane.showMessageDialog(parent,
+                "Summary report copied to clipboard!\nYou can now paste it into Word, Notepad, or Email.",
+                "Report Copied", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    public static void exportSummaryReportToFile(Component parent, String reportText,
+            String username, String role) {
+        if (reportText == null || reportText.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(parent,
+                    "No summary report content available to export.",
+                    "Nothing to Export", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Export Summary Report (.txt)");
+        chooser.setSelectedFile(new File("BrgyLabrador_SummaryReport_" + LocalDate.now() + ".txt"));
+        chooser.setFileFilter(new FileNameExtensionFilter("Text Report (*.txt)", "txt"));
+
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = chooser.getSelectedFile();
+        if (!file.getName().toLowerCase().endsWith(".txt")) {
+            file = new File(file.getAbsolutePath() + ".txt");
+        }
+
+        try (BufferedWriter writer = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
+            writer.write('\uFEFF'); // UTF-8 BOM so bullets/dashes display cleanly in Windows Notepad
+            writer.write(reportText.replace("\n", System.lineSeparator()));
+
+            SecurityUtil.logAudit(username, role, "EXPORT_REPORT", "",
+                    "Exported summary report to " + file.getName());
+            JOptionPane.showMessageDialog(parent,
+                    "Summary report exported successfully!\n\nSaved to: " + file.getAbsolutePath(),
+                    "Report Exported", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(parent,
+                    "Export Error: " + e.getMessage(),
+                    "Export Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private static String csvEscape(String val) {
         if (val == null) {
             return "\"\"";
         }
+        
         String escaped = val.replace("\"", "\"\"");
         return "\"" + escaped + "\"";
     }

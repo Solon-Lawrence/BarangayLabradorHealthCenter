@@ -853,7 +853,7 @@ public class MainDashboard extends javax.swing.JFrame {
             .addGroup(jPanel6Layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel19, javax.swing.GroupLayout.DEFAULT_SIZE, 292, Short.MAX_VALUE)
+                    .addComponent(jLabel19, javax.swing.GroupLayout.DEFAULT_SIZE, 503, Short.MAX_VALUE)
                     .addComponent(lblStatMeds, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -929,26 +929,24 @@ public class MainDashboard extends javax.swing.JFrame {
             .addGroup(jPanel4Layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel4Layout.createSequentialGroup()
-                        .addComponent(jScrollPane4)
-                        .addContainerGap())
+                    .addComponent(jScrollPane4)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel4Layout.createSequentialGroup()
                         .addGap(0, 0, Short.MAX_VALUE)
                         .addComponent(btnPrintSummary, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                        .addComponent(btnPrintMaster, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGap(24, 24, 24))))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(btnPrintMaster, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addContainerGap())
         );
         jPanel4Layout.setVerticalGroup(
             jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel4Layout.createSequentialGroup()
                 .addContainerGap()
-                .addComponent(jScrollPane4, javax.swing.GroupLayout.DEFAULT_SIZE, 545, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(jScrollPane4, javax.swing.GroupLayout.PREFERRED_SIZE, 368, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 180, Short.MAX_VALUE)
                 .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(btnPrintMaster, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnPrintSummary, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(17, 17, 17))
+                    .addComponent(btnPrintSummary, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnPrintMaster, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(76, 76, 76))
         );
 
         javax.swing.GroupLayout cardReportsLayout = new javax.swing.GroupLayout(cardReports);
@@ -2499,11 +2497,79 @@ private static class PageResult {
         
         jLabel20.setText("OVERDUE & DUE (0 - 7 DAYS)");
         btnDelete.setText("ARCHIVE");
-        txtSlipPreview.setLineWrap(true);
+txtSlipPreview.setLineWrap(true);
         txtSlipPreview.setWrapStyleWord(true);
         txtReportSummary.setLineWrap(true);
         txtReportSummary.setWrapStyleWord(true);
+        initReportActionBar();
         attachTableContextMenus();
+    }
+
+    private void initReportActionBar() {
+        javax.swing.JButton btnCopyReport = new javax.swing.JButton("COPY REPORT");
+        btnCopyReport.setBackground(new Color(95, 108, 123));
+        btnCopyReport.setForeground(Color.WHITE);
+        btnCopyReport.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnCopyReport.setPreferredSize(new java.awt.Dimension(150, 42));
+        btnCopyReport.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnCopyReport.addActionListener(e -> BackupExportUtil.copySummaryReport(
+                this, txtReportSummary.getText(), currentUsername, currentRole));
+
+        javax.swing.JButton btnExportReport = new javax.swing.JButton("EXPORT REPORT");
+        btnExportReport.setBackground(new Color(217, 119, 6));
+        btnExportReport.setForeground(Color.WHITE);
+        btnExportReport.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnExportReport.setPreferredSize(new java.awt.Dimension(165, 42));
+        btnExportReport.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnExportReport.addActionListener(e -> {
+            Object[] options = isNurseOrAdmin()
+                    ? new Object[]{"Save Summary Report (.txt)", "Export Master List (.csv / Excel)", "Cancel"}
+                    : new Object[]{"Save Summary Report (.txt)", "Cancel"};
+            int choice = JOptionPane.showOptionDialog(
+                    this,
+                    "Choose what you want to export:",
+                    "Export Report",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.QUESTION_MESSAGE,
+                    null,
+                    options,
+                    options[0]);
+            if (choice == 0) {
+                BackupExportUtil.exportSummaryReportToFile(
+                        this, txtReportSummary.getText(), currentUsername, currentRole);
+            } else if (isNurseOrAdmin() && choice == 1) {
+                BackupExportUtil.exportSeniorsToCSV(this, currentUsername, currentRole);
+            }
+        });
+
+        btnPrintSummary.setPreferredSize(new java.awt.Dimension(205, 42));
+        btnPrintMaster.setPreferredSize(new java.awt.Dimension(185, 42));
+
+        javax.swing.JPanel reportActionBar = new javax.swing.JPanel(
+                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 10, 4));
+        reportActionBar.setBackground(Color.WHITE);
+        reportActionBar.add(btnCopyReport);
+        reportActionBar.add(btnExportReport);
+        reportActionBar.add(btnPrintSummary);
+        reportActionBar.add(btnPrintMaster);
+
+        // Switch jPanel4 to BorderLayout so the buttons stay visible on all screen sizes
+        jPanel4.removeAll();
+        jPanel4.setLayout(new java.awt.BorderLayout(0, 8));
+        jPanel4.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        jScrollPane4.setMinimumSize(new java.awt.Dimension(100, 100));
+        jScrollPane4.setPreferredSize(new java.awt.Dimension(100, 200));
+        jPanel4.add(jScrollPane4, java.awt.BorderLayout.CENTER);
+        jPanel4.add(reportActionBar, java.awt.BorderLayout.SOUTH);
+        jPanel4.revalidate();
+        jPanel4.repaint();
+        
+        getContentPane().removeAll();
+        getContentPane().setLayout(new java.awt.BorderLayout(6, 0));
+        getContentPane().add(jPanel1, java.awt.BorderLayout.WEST);
+        getContentPane().add(mainCardPanel, java.awt.BorderLayout.CENTER);
+        getContentPane().revalidate();
+        getContentPane().repaint();
     }
     
     private boolean isAdmin() {
